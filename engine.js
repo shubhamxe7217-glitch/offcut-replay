@@ -39,6 +39,12 @@
     return Math.abs(twiceArea) / 2;
   }
 
+  function readKerf(value = 0) {
+    const kerf = Number(value);
+    if (!Number.isFinite(kerf) || kerf < 0) throw new RangeError("Kerf must be zero or greater.");
+    return kerf;
+  }
+
   // Between consecutive vertex heights, left and right boundaries are linear.
   // Their extreme x values across the entire band occur at its two ends.
   function prepareSheet(points) {
@@ -195,8 +201,7 @@
     const points = getOutline(sheet);
     const sheetArea = polygonArea(points);
     if (sheetArea <= EPS) throw new RangeError("The sheet outline must enclose an area.");
-    const kerf = Number(options.kerf ?? 0);
-    if (!Number.isFinite(kerf) || kerf < 0) throw new RangeError("Kerf must be zero or greater.");
+    const kerf = readKerf(options.kerf);
     const settings = { kerf, allowRotation: options.allowRotation !== false };
     const groups = pieces.map((piece, index) => {
       const quantity = Number(piece.quantity ?? 1);
@@ -238,7 +243,104 @@
     return { ...best, sheetArea, utilization: Math.min(100, 100 * best.usedArea / sheetArea) };
   }
 
-  const api = { optimize };
+  // Include sheet corners and both kerf-offset ends of each placed part.
+  // Sloping bands can have their best rectangle strictly between those events.
+  function remnantRows(sheet, obstacles) {
+    const min = sheet.levels[0], max = sheet.levels[sheet.levels.length - 1];
+    const events = new Set(sheet.levels), extra = new Set();
+    for (const { top, bottom } of obstacles) {
+      if (top > min && top < max) events.add(top);
+      if (bottom > min && bottom < max) events.add(bottom);
+    }
+    let sloping = false;
+    for (const { top, bottom, crossing } of sheet.bands) {
+      for (let i = 0; i < crossing.length; i += 2) {
+        const left = crossing[i], right = crossing[i + 1];
+        if (!left.slope && !right.slope) continue;
+        sloping = true;
+        // Starting at either band end, available width falls linearly with
+        // height. Its area h*(width - loss*h) peaks at width/(2*loss).
+        const downwardLoss = Math.max(0, left.slope) - Math.min(0, right.slope);
+        const upwardLoss = Math.max(0, right.slope) - Math.min(0, left.slope);
+        if (downwardLoss > 0) {
+          const y = top + (xAt(right, top) - xAt(left, top)) / (2 * downwardLoss);
+          if (y > top && y < bottom) extra.add(y);
+        }
+        if (upwardLoss > 0) {
+          const y = bottom - (xAt(right, bottom) - xAt(left, bottom)) / (2 * upwardLoss);
+          if (y > top && y < bottom) extra.add(y);
+        }
+      }
+    }
+    if (sloping) {
+      for (let i = 1; i < 32; i++) extra.add(min + (max - min) * i / 32);
+    }
+    // Keep all physical boundaries first; thin even the event rows on a
+    // dense contour. Every retained row pair still gets a full containment check.
+    function sample(sorted, count) {
+      if (sorted.length <= count) return sorted;
+      if (count <= 1) return count ? [sorted[Math.floor(sorted.length / 2)]] : [];
+      return Array.from({ length: count }, (_, i) => sorted[Math.round(i * (sorted.length - 1) / (count - 1))]);
+    }
+    const limit = 256;
+    const hard = sample([...events].sort((a, b) => a - b), limit);
+    const soft = [...extra].filter(y => !events.has(y)).sort((a, b) => a - b);
+    return hard.concat(sample(soft, limit - hard.length)).sort((a, b) => a - b);
+  }
+
+  function subtractObstacles(spans, obstacles, top, bottom) {
+    const free = [];
+    for (const [start, end] of spans) {
+      let cursor = start;
+      for (const box of obstacles) {
+        if (box.left >= end) break;
+        if (box.right <= cursor || box.bottom <= top || box.top >= bottom) continue;
+        if (box.left > cursor) free.push([cursor, box.left]);
+        cursor = Math.max(cursor, box.right);
+        if (cursor >= end) break;
+      }
+      if (end > cursor) free.push([cursor, end]);
+    }
+    return free;
+  }
+
+  // Returns the maximum-area rectangle among the sampled top/bottom pairs.
+  // When all event rows are retained this search is exact on an orthogonal
+  // outline. Sloping or especially detailed outlines use a bounded heuristic.
+  function findRemnant(sheet, placements, kerf = 0) {
+    const points = getOutline(sheet);
+    if (polygonArea(points) <= EPS) throw new RangeError("The sheet outline must enclose an area.");
+    const gap = readKerf(kerf);
+    const obstacles = placements.map(({ x, y, width, height }) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) throw new RangeError("Placement coordinates must be finite.");
+      return { left: x - gap, top: y - gap,
+        right: x + positive(width, "Placement width") + gap,
+        bottom: y + positive(height, "Placement height") + gap };
+    }).sort((a, b) => a.left - b.left);
+    const outline = prepareSheet(points);
+    const rows = remnantRows(outline, obstacles);
+    const strips = rows.slice(1).map((bottom, i) =>
+      subtractObstacles(usableSpans(outline, rows[i], bottom - rows[i]), obstacles, rows[i], bottom));
+    let best = null;
+    for (let i = 0; i < strips.length; i++) {
+      let common = strips[i];
+      for (let j = i; j < strips.length; j++) {
+        if (j > i) common = intersectIntervals(common, strips[j]);
+        if (!common.length) break;
+        const height = rows[j + 1] - rows[i];
+        for (const [left, right] of common) {
+          const width = right - left;
+          const area = width * height;
+          if (width > EPS && height > EPS && (!best || area > best.area)) {
+            best = { x: left, y: rows[i], width, height, area };
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  const api = { optimize, findRemnant };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OffcutEngine = api;
 })(globalThis);
