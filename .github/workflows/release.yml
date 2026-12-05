@@ -1,0 +1,38 @@
+name: Test and package Offcut Replay
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Run regression tests
+        run: node --test "tests/*.test.cjs"
+      - name: Install browser test dependencies
+        run: npm ci --prefix qa
+      - name: Install Chromium
+        working-directory: qa
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Test the browser workflow
+        run: npm test --prefix qa
+      - name: Build offline release
+        run: node scripts/release.cjs
+      - name: Verify archive integrity
+        run: unzip -t dist/offcut-replay-1.0.0.zip
+      - name: Upload runnable ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/offcut-replay-1.0.0.zip
+          archive: false
+          if-no-files-found: error
