@@ -182,6 +182,14 @@
     node("polygon", {
       points, fill: `url(#${state.prefix}hatch)`, stroke: "#877755", "stroke-width": 1.7, "stroke-linejoin": "round"
     }, svg);
+    if (options.remnant) {
+      const r = options.remnant;
+      const box = node("rect", {
+        x: ox + r.x * scale, y: oy + r.y * scale, width: r.width * scale, height: r.height * scale,
+        fill: "#f9df88", "fill-opacity": 0.8, stroke: "#88671b", "stroke-width": 2, "stroke-dasharray": "5 3"
+      }, svg);
+      node("title", {}, box, "Reusable offcut · " + number.format(r.width) + " × " + number.format(r.height) + " mm");
+    }
     const types = new Map();
     const counts = new Map();
     placements.forEach((part, index) => {

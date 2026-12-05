@@ -1,75 +1,224 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1c3c2f">
-  <title>Offcut Replay · Material planner</title>
-  <link rel="stylesheet" href="studio.css">
-  <link rel="stylesheet" href="diagram.css">
-  <link rel="stylesheet" href="photo.css">
-  <script defer src="engine.js"></script>
-  <script defer src="diagram.js"></script>
-  <script defer src="photo.js"></script>
-  <script defer src="studio.js"></script>
-</head>
-<body>
-  <a class="skip" href="#workspace">Skip to workspace</a>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a href="#top" class="brand" aria-label="Offcut Replay home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Offcut Replay<span class="brand-period">.</span></a>
-      <nav aria-label="Main navigation"><a href="#workspace" class="nav-active">Workspace</a><a href="#impact">Impact</a><button id="guide-btn">Guide <span data-icon="arrow-up-right"></span></button></nav>
-      <button id="export-btn" class="button header-export"><span data-icon="download"></span>Export plan</button>
-    </div>
-  </header>
-  <main id="top" class="page">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-photo" role="img" aria-label="Plywood, cardboard and acrylic offcuts arranged on a green workbench"></div>
-      <div class="hero-content">
-        <h1 id="hero-title">Turn waste into <em>resources.</em></h1>
-        <p>Find a new fit for leftover sheets. Map your material, plan the pieces, and replay the cuts.</p>
-        <div class="hero-actions">
-          <button id="import-btn" class="button primary"><span data-icon="scan"></span>Import sheet photo</button>
-          <button id="sample-btn" class="text-btn">Use a sample <span data-icon="arrow-right"></span></button>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1c3c2f" />
+    <title>Offcut Replay · Material planner</title>
+    <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="diagram.css" />
+    <link rel="stylesheet" href="photo.css" />
+    <link rel="stylesheet" href="library.css" />
+    <script defer src="engine.js"></script>
+    <script defer src="diagram.js"></script>
+    <script defer src="photo.js"></script>
+    <script defer src="library.js"></script>
+    <script defer src="studio.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#workspace">Skip to workspace</a>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#top" class="brand" aria-label="Offcut Replay home"
+          ><span class="brand-mark" aria-hidden="true"
+            ><i></i><i></i><i></i></span
+          >Offcut Replay<span class="brand-period">.</span></a
+        >
+        <nav aria-label="Main navigation">
+          <a href="#workspace" class="nav-active">Workspace</a
+          ><a href="#impact">Impact</a
+          ><button id="guide-btn">
+            Guide <span data-icon="arrow-up-right"></span>
+          </button>
+        </nav>
+        <button id="export-btn" class="button header-export">
+          <span data-icon="download"></span>Export plan
+        </button>
+      </div>
+    </header>
+    <main id="top" class="page">
+      <section class="hero" aria-labelledby="hero-title">
+        <div
+          class="hero-photo"
+          role="img"
+          aria-label="Plywood, cardboard and acrylic offcuts arranged on a green workbench"
+        ></div>
+        <div class="hero-content">
+          <h1 id="hero-title">Turn waste into <em>resources.</em></h1>
+          <p>
+            Find a new fit for leftover sheets. Map your material, plan the
+            pieces, and replay the cuts.
+          </p>
+          <div class="hero-actions">
+            <button id="import-btn" class="button primary">
+              <span data-icon="scan"></span>Import sheet photo
+            </button>
+            <button id="sample-btn" class="text-btn">
+              Use a sample <span data-icon="arrow-right"></span>
+            </button>
+          </div>
         </div>
-      </div>
-    </section>
-    <section id="workspace" aria-labelledby="workspace-title">
-      <div class="section-head">
-        <h2 id="workspace-title">Planning workspace</h2>
-        <button id="settings-btn" class="button subtle"><span data-icon="sliders"></span>Cut settings</button>
-      </div>
-      <div class="workspace-grid">
-        <aside class="sidebar" aria-label="Material and piece inputs">
-          <section class="card info-card"><div class="card-heading"><h3><span class="heading-icon" data-icon="layers"></span>Material sheet</h3><button class="small-link" id="edit-sheet">Edit</button></div>
-            <div class="sheet-info"><span id="material-symbol" class="material-symbol" aria-hidden="true"><span data-icon="sheet"></span></span><div><strong id="sheet-name"></strong><span id="sheet-dim" class="meta"></span></div></div>
-            <div class="sheet-footer"><span id="sheet-source"></span><span id="sheet-area"></span></div>
+      </section>
+      <section id="workspace" aria-labelledby="workspace-title">
+        <div class="section-head">
+          <h2 id="workspace-title">Planning workspace</h2>
+          <button id="settings-btn" class="button subtle">
+            <span data-icon="sliders"></span>Cut settings
+          </button>
+        </div>
+        <div class="workspace-grid">
+          <aside class="sidebar" aria-label="Material and piece inputs">
+            <section class="card info-card">
+              <div class="card-heading">
+                <h3>
+                  <span class="heading-icon" data-icon="layers"></span>Material
+                  sheet
+                </h3>
+                <button class="small-link" id="edit-sheet">Edit</button>
+              </div>
+              <div class="sheet-info">
+                <span
+                  id="material-symbol"
+                  class="material-symbol"
+                  aria-hidden="true"
+                  ><span data-icon="sheet"></span
+                ></span>
+                <div>
+                  <strong id="sheet-name"></strong
+                  ><span id="sheet-dim" class="meta"></span>
+                </div>
+              </div>
+              <div class="sheet-footer">
+                <span id="sheet-source"></span><span id="sheet-area"></span>
+              </div>
+            </section>
+            <section class="card pieces-card">
+              <div class="card-heading">
+                <h3>
+                  <span class="heading-icon" data-icon="grid"></span>Required
+                  pieces
+                </h3>
+                <button id="add-piece" class="small-link">
+                  <span data-icon="plus"></span>Add
+                </button>
+              </div>
+              <div id="piece-list" class="piece-list"></div>
+              <button id="optimize-btn" class="button optimize">
+                <span data-icon="nest"></span>Optimize layout
+              </button>
+            </section>
+          </aside>
+          <section class="card layout-card" aria-labelledby="layout-title">
+            <div class="layout-head">
+              <h3 id="layout-title">Cutting layout</h3>
+              <span id="layout-status" class="status-pill"></span>
+            </div>
+            <div class="drawing-frame">
+              <div class="plot-top">
+                <span><i></i> TOP VIEW</span><span>UNITS / MM</span>
+              </div>
+              <div id="diagram"></div>
+            </div>
+            <div class="plot-legend">
+              <span><i class="key-piece"></i>Planned piece</span
+              ><span><i class="key-scrap"></i>Remaining sheet</span
+              ><span class="fit-count" id="fit-count"></span
+              ><button
+                id="csv-btn"
+                class="small-link"
+                title="Download dimensions and coordinates as CSV"
+              >
+                <span data-icon="download"></span>Cut list
+              </button>
+            </div>
+            <div id="unplaced" class="notice" hidden></div>
+            <div class="replay">
+              <button class="button replay-btn" id="play-btn">
+                <span data-icon="play"></span
+                ><span id="play-label">Play replay</span></button
+              ><input
+                id="timeline"
+                type="range"
+                min="0"
+                max="1"
+                value="0"
+                aria-label="Cutting replay progress"
+              /><span id="step-label" class="meta">Overview</span
+              ><button
+                class="icon-btn"
+                id="overview-btn"
+                title="Show full layout"
+                aria-label="Show full layout"
+              >
+                <span data-icon="reset"></span>
+              </button>
+            </div>
           </section>
-          <section class="card pieces-card"><div class="card-heading"><h3><span class="heading-icon" data-icon="grid"></span>Required pieces</h3><button id="add-piece" class="small-link"><span data-icon="plus"></span>Add</button></div>
-            <div id="piece-list" class="piece-list"></div>
-            <button id="optimize-btn" class="button optimize"><span data-icon="nest"></span>Optimize layout</button>
-          </section>
-        </aside>
-        <section class="card layout-card" aria-labelledby="layout-title">
-          <div class="layout-head"><h3 id="layout-title">Cutting layout</h3><span id="layout-status" class="status-pill"></span></div>
-          <div class="drawing-frame"><div class="plot-top"><span><i></i> TOP VIEW</span><span>UNITS / MM</span></div><div id="diagram"></div></div>
-          <div class="plot-legend"><span><i class="key-piece"></i>Planned piece</span><span><i class="key-scrap"></i>Remaining sheet</span><span class="fit-count" id="fit-count"></span></div>
-          <div id="unplaced" class="notice" hidden></div>
-          <div class="replay"><button class="button replay-btn" id="play-btn"><span data-icon="play"></span><span id="play-label">Play replay</span></button><input id="timeline" type="range" min="0" max="1" value="0" aria-label="Cutting replay progress"><span id="step-label" class="meta">Overview</span><button class="icon-btn" id="overview-btn" title="Show full layout" aria-label="Show full layout"><span data-icon="reset"></span></button></div>
+        </div>
+        <section class="remnant-card" aria-labelledby="remnant-title">
+          <span class="remnant-glyph" data-icon="recover"></span>
+          <div class="remnant-text">
+            <h3 id="remnant-title">Reusable offcut</h3>
+            <p id="remnant-details"></p>
+          </div>
+          <div class="remnant-actions">
+            <button id="show-remnant" class="small-link" aria-pressed="false">
+              Show on plan</button
+            ><button id="save-remnant" class="button subtle">
+              <span data-icon="plus"></span>Save offcut</button
+            ><button id="library-btn" class="button subtle">
+              <span data-icon="layers"></span>Library
+              <span id="library-count"></span>
+            </button>
+          </div>
         </section>
+      </section>
+      <section id="impact" aria-labelledby="impact-title">
+        <div class="section-head">
+          <h2 id="impact-title">Material impact</h2>
+          <button class="small-link" id="rate-btn">
+            Edit material rate <span data-icon="pencil"></span>
+          </button>
+        </div>
+        <div class="impact-grid">
+          <article>
+            <span class="stat-symbol" data-icon="layers"></span>
+            <div>
+              <h3>Material reused</h3>
+              <strong id="used-stat"></strong
+              ><small>Area of fitted pieces</small>
+            </div>
+          </article>
+          <article>
+            <span class="stat-symbol" data-icon="pie"></span>
+            <div>
+              <h3>Sheet utilization</h3>
+              <strong id="util-stat"></strong
+              ><small id="remainder-stat"></small>
+            </div>
+          </article>
+          <article>
+            <span class="stat-symbol" data-icon="coins"></span>
+            <div>
+              <h3>Estimated savings</h3>
+              <strong id="cost-stat"></strong><small id="rate-stat"></small>
+            </div>
+          </article>
+        </div>
+      </section>
+      <footer>
+        <span>Offcut Replay</span><span>Material planning studio</span>
+      </footer>
+    </main>
+    <dialog id="editor" aria-labelledby="editor-title">
+      <div class="dialog-head">
+        <h2 id="editor-title"></h2>
+        <button class="icon-btn" id="close-editor" aria-label="Close dialog">
+          <span data-icon="x"></span>
+        </button>
       </div>
-    </section>
-    <section id="impact" aria-labelledby="impact-title">
-      <div class="section-head"><h2 id="impact-title">Material impact</h2><button class="small-link" id="rate-btn">Edit material rate <span data-icon="pencil"></span></button></div>
-      <div class="impact-grid">
-        <article><span class="stat-symbol" data-icon="layers"></span><div><h3>Material reused</h3><strong id="used-stat"></strong><small>Area of fitted pieces</small></div></article>
-        <article><span class="stat-symbol" data-icon="pie"></span><div><h3>Sheet utilization</h3><strong id="util-stat"></strong><small id="remainder-stat"></small></div></article>
-        <article><span class="stat-symbol" data-icon="coins"></span><div><h3>Estimated savings</h3><strong id="cost-stat"></strong><small id="rate-stat"></small></div></article>
-      </div>
-    </section>
-    <footer><span>Offcut Replay</span><span>Material planning studio</span></footer>
-  </main>
-  <dialog id="editor" aria-labelledby="editor-title"><div class="dialog-head"><h2 id="editor-title"></h2><button class="icon-btn" id="close-editor" aria-label="Close dialog"><span data-icon="x"></span></button></div><div id="editor-body"></div></dialog>
-  <div role="status" aria-live="polite" id="toast" class="toast"></div>
-</body>
+      <div id="editor-body"></div>
+    </dialog>
+    <div role="status" aria-live="polite" id="toast" class="toast"></div>
+  </body>
 </html>

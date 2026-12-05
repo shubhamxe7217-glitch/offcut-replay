@@ -1,0 +1,39 @@
+.ocl-modal {
+  box-sizing: border-box;
+  width: min(570px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 22px;
+  overflow: auto;
+  border: 1px solid #aab9a5;
+  border-radius: 16px;
+  background: #fafbf6;
+  color: #223d2e;
+  box-shadow: 0 20px 75px #15312640;
+  font-family: inherit;
+}
+.ocl-modal::backdrop { background: rgb(15 32 23 / 58%); }
+.ocl-modal .ocl-heading, .ocl-modal li, .ocl-modal .ocl-actions { display: flex; align-items: center; }
+.ocl-modal .ocl-heading { justify-content: space-between; gap: 12px; }
+.ocl-modal h2 { margin: 0; font-size: 25px; letter-spacing: -.04em; }
+.ocl-modal button {
+  display: inline-grid; place-items: center; min-height: 34px; padding: 6px 12px; border-radius: 7px;
+  border: 1px solid #bfccb9; background: #f9fbf5; color: #315640;
+  font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.ocl-modal button:hover { background: #eaf0e1; }
+.ocl-modal button:focus-visible { outline: 3px solid #6d9947; outline-offset: 3px; }
+.ocl-modal .ocl-close { width: 34px; padding: 0; font-size: 22px; line-height: 1; }
+.ocl-modal ul { padding: 0; margin: 18px 0 0; list-style: none; }
+.ocl-modal li { flex-wrap: wrap; gap: 11px; padding: 12px 0; border-top: 1px solid #d9dfd1; }
+.ocl-modal .ocl-shape { display: grid; place-items: center; height: 38px; width: 38px; background: #eaf0df; border-radius: 7px; }
+.ocl-modal .ocl-shape i { border: 1px solid #607c45; background: #c8dc9b; border-radius: 1px; }
+.ocl-modal .ocl-details { flex: 1 1 140px; min-width: 0; }
+.ocl-modal .ocl-details strong, .ocl-modal .ocl-details span { display: block; overflow-wrap: anywhere; }
+.ocl-modal .ocl-details strong { font-size: 15px; }
+.ocl-modal .ocl-details span, .ocl-modal .ocl-empty, .ocl-modal .ocl-feedback { color: #5e6c60; font-size: 13px; }
+.ocl-modal .ocl-actions { flex-wrap: wrap; gap: 6px; }
+.ocl-modal .ocl-use { background: #d8f48f; color: #193823; border-color: #a5c46e; }
+.ocl-modal .ocl-use:hover { background: #c9e782; }
+.ocl-modal .ocl-empty { margin: 0; max-width: 50ch; line-height: 1.5; }
+.ocl-modal .ocl-feedback { margin: 8px 0 0; }
+.ocl-modal .ocl-feedback:empty, .ocl-modal [hidden] { display: none; }
