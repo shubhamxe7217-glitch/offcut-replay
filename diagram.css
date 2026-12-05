@@ -1,0 +1,42 @@
+.offcut-diagram-host {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 245px;
+  aspect-ratio: 760 / 430;
+  overflow: hidden;
+  background: #f6f7ef;
+}
+
+.offcut-diagram-host > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.offcut-diagram-host .od-part[role="button"] {
+  cursor: pointer;
+  outline: none;
+}
+
+.offcut-diagram-host .od-part[role="button"]:hover .od-border,
+.offcut-diagram-host .od-part[role="button"]:focus-visible .od-border {
+  stroke: #1c4932;
+  stroke-width: 2.7px;
+}
+
+@keyframes offcut-trace {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+.offcut-diagram-host .od-cut-trace {
+  animation: offcut-trace 680ms ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offcut-diagram-host .od-cut-trace { animation: none; }
+}
