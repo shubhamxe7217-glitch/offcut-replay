@@ -19,6 +19,10 @@ const runtimeFiles = [
   'photo.js',
   'library.css',
   'library.js',
+  'batch.js',
+  'batch-ui.js',
+  'batch.css',
+  'batch-worker.js',
 ];
 
 function assetFiles(relativeDirectory) {

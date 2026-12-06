@@ -67,6 +67,7 @@
     const orders = new Map();
     function add(order) { orders.set(order.join(','), order); }
     add(indices);
+    if (!copies) return [indices];
     if (indices.length < 4 || (indices.length === 4 && copies <= 48)) {
       function permute(prefix, rest) {
         if (!rest.length) { add(prefix); return; }

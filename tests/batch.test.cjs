@@ -115,6 +115,16 @@ test('empty inventory preserves the whole demand and empty demand opens no stock
   assert.equal(best.stockArea, 0);
 });
 
+test('shares geometry work between equivalent physical stocks and repeated remaining requests', t => {
+  const instrumented = t.mock.method(single, 'optimize');
+  const sheets = [stock('A', 20, 20), stock('B', 20, 20)];
+  const { best, trials } = optimize(sheets, [part('square', 20, 20, 2)]);
+  assert.equal(trials, 2);
+  assert.equal(best.sheetCount, 2);
+  const realFits = instrumented.mock.calls.filter(call => call.arguments[1].length);
+  assert.deepEqual(realFits.map(call => call.arguments[1][0].quantity), [2, 1]);
+});
+
 test('bounds larger jobs, rejects ambiguous demand and matches the asynchronous fallback', async () => {
   const sheets = Array.from({ length: 8 }, (_, i) => stock(i, 35 + i, 35 + i));
   const pieces = [part('square', 20, 20, 100)];

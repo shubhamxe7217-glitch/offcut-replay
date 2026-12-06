@@ -9,10 +9,13 @@
     <link rel="stylesheet" href="diagram.css" />
     <link rel="stylesheet" href="photo.css" />
     <link rel="stylesheet" href="library.css" />
+    <link rel="stylesheet" href="batch.css" />
     <script defer src="engine.js"></script>
     <script defer src="diagram.js"></script>
     <script defer src="photo.js"></script>
     <script defer src="library.js"></script>
+    <script defer src="batch.js"></script>
+    <script defer src="batch-ui.js"></script>
     <script defer src="studio.js"></script>
   </head>
   <body>
@@ -46,15 +49,15 @@
         <div class="hero-content">
           <h1 id="hero-title">Turn waste into <em>resources.</em></h1>
           <p>
-            Find a new fit for leftover sheets. Map your material, plan the
-            pieces, and replay the cuts.
+            Try your cut list across a pile of leftover sheets. Compare the fits
+            before you pick up a tool.
           </p>
           <div class="hero-actions">
-            <button id="import-btn" class="button primary">
-              <span data-icon="scan"></span>Import sheet photo
+            <button id="batch-btn" class="button primary">
+              <span data-icon="nest"></span>Virtual batch planner
             </button>
-            <button id="sample-btn" class="text-btn">
-              Use a sample <span data-icon="arrow-right"></span>
+            <button id="import-btn" class="text-btn">
+              Import sheet photo <span data-icon="scan"></span>
             </button>
           </div>
         </div>
@@ -89,7 +92,7 @@
                 </div>
               </div>
               <div class="sheet-footer">
-                <span id="sheet-source"></span><span id="sheet-area"></span>
+                <span id="sheet-source"></span><button id="sample-btn" class="small-link">Use a sample</button><span id="sheet-area"></span>
               </div>
             </section>
             <section class="card pieces-card">

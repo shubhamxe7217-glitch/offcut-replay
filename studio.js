@@ -204,6 +204,25 @@
       hash = Math.imul(hash ^ signature.charCodeAt(i), 16777619);
     return "offcut-" + (hash >>> 0).toString(36);
   }
+  function stockFamily(sheet) {
+    return sheet.rootStockId || sheet.stockId || "sample-" + sheet.material;
+  }
+  function batchPlanner() {
+    stop();
+    renderDiagram();
+    const { sheet, pieces, rate, kerf, allowRotation } = state;
+    const stocks = [{ id: "active", name: sheet.material + " · current sheet", sheet, rate }];
+    const usedFamilies = new Set([stockFamily(sheet)]);
+    let records = [];
+    try { records = OffcutLibrary.list(); } catch { /* Additional stock can be entered in the planner. */ }
+    for (const record of records) {
+      const family = record.rootStockId || record.key;
+      if (record.material !== sheet.material || usedFamilies.has(family) || record.key === remnantKey()) continue;
+      stocks.push({ id: record.key, name: record.name, sheet: makeSheet(record), rate: record.rate });
+      usedFamilies.add(family);
+    }
+    OffcutBatchUI.open({ stocks, pieces: structuredClone(pieces), material: sheet.material, options: {kerf, allowRotation} });
+  }
   function renderRemnant() {
     let items = [];
     try {
@@ -682,6 +701,7 @@
     try {
       const added = OffcutLibrary.save({
         key: remnantKey(),
+        rootStockId: stockFamily(state.sheet),
         name: state.sheet.material + " remnant",
         material: state.sheet.material,
         width: remnant.width,
@@ -706,6 +726,7 @@
         ...makeSheet(item),
         source: "Saved offcut",
         stockId: item.key,
+        rootStockId: item.rootStockId || item.key,
       };
       state.rate = item.rate;
       optimize(false);
@@ -719,6 +740,7 @@
   byId("add-piece").onclick = () => editPiece(null);
   byId("edit-sheet").onclick = editSheet;
   byId("sample-btn").onclick = chooseSample;
+  byId("batch-btn").onclick = batchPlanner;
   byId("settings-btn").onclick = () => settings();
   byId("rate-btn").onclick = () => settings(true);
   byId("optimize-btn").onclick = () => optimize();

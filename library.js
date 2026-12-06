@@ -11,7 +11,9 @@
       throw new Error('The remnant must have a positive, finite width and height.');
     }
     if (!Number.isFinite(rate) || rate < 0) throw new Error('Enter a valid material rate.');
-    return { key: key.trim(), name: name.trim(), material: material.trim(), width, height, rate };
+    const checked = { key: key.trim(), name: name.trim(), material: material.trim(), width, height, rate };
+    if (typeof record.rootStockId === 'string' && record.rootStockId.trim()) checked.rootStockId = record.rootStockId.trim();
+    return checked;
   }
 
   function decode(value, key) {
