@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node smoke.cjs"
+    "test": "node smoke.cjs && node batch.cjs",
+    "evidence": "node smoke.cjs --evidence && node batch.cjs --evidence"
   },
   "devDependencies": {
     "playwright": "1.65.2"

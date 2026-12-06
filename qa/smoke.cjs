@@ -28,6 +28,7 @@ async function openApp(browser, viewport) {
 async function saveScreenshot(page, filename, fullPage = false) {
   if (!captureEvidence) return;
   await fs.mkdir(evidenceDir, { recursive: true });
+  await page.locator("#toast:empty").waitFor({ state: "attached" });
   await page.screenshot({ path: path.join(evidenceDir, filename), fullPage });
 }
 
@@ -179,12 +180,12 @@ async function main() {
     await sampleAndReplay(page);
     await svgExport(page);
     console.log("PASS sample metrics, replay and SVG download");
-    await savedRemnant(page);
-    console.log("PASS saving a remnant and reusing it from the offcut library");
     await importFixture(page);
     console.log("PASS image outline detection and calibrated dimensions");
     await editedPlan(page);
     console.log("PASS editing, kerf, partial fit, pending changes after reload, savings and CSV download");
+    await savedRemnant(page);
+    console.log("PASS saving a remnant and reusing it from the offcut library");
     await context.close();
     for (const width of [375, 320]) await mobile(browser, width);
     assert.deepEqual(pageErrors, []);

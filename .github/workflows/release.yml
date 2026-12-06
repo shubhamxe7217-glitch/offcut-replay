@@ -19,6 +19,8 @@ jobs:
           package-manager-cache: false
       - name: Run regression tests
         run: node --test "tests/*.test.cjs"
+      - name: Verify the 30-order material benchmark
+        run: node scripts/benchmark.cjs
       - name: Install browser test dependencies
         run: npm ci --prefix qa
       - name: Install Chromium

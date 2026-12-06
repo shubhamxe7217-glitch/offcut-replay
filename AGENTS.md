@@ -10,6 +10,8 @@ Offcut Replay is an offline browser app for planning rectangular cuts on a measu
 - `diagram.js` and `diagram.css` render the sheet, fitted pieces and replay steps. Use the engine's placement coordinates for display.
 - `library.js` and `library.css` manage each saved rectangular remnant by its source-plan key in browser storage.
 - `assets/` contains bundled media, fonts and their notices.
+- `batch.js` compares complete multi-sheet allocations. Keep the input-order comparison at the same kerf and permitted rotation as the optimized plan. `batch-ui.js` and `batch-worker.js` use the same solver in the browser.
+- `library.js` tracks saved rectangles and their stock origin. Keep physical sheets distinct when combining the active outline with recovered inventory.
 
 ## Test and package
 
