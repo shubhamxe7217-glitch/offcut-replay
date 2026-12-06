@@ -120,4 +120,4 @@ async function main() {
     await browser.close();
   }
 }
-main().catch(e=>{console.error(e);process.exitCode=1;})
+main().catch(e=>{console.error(e);process.exitCode=1;});

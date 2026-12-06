@@ -30,7 +30,8 @@
 .ocb-modal .ocb-input { padding: 18px 20px; border-right: 1px solid #dce2d6; }
 .ocb-modal .ocb-output { padding: 18px 20px; min-width: 0; }
 .ocb-modal fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
-.ocb-modal [data-ui=stocks] { max-height: 188px; overflow: auto; margin-top: 7px; }
+.ocb-modal [data-ui=stocks] { max-height: 246px; overflow: auto; margin-top: 7px; }
+.ocb-modal [data-ui=gain] { color: #31573d; font-weight: 620; }
 .ocb-modal .ocb-stock-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #e0e6db; }
 .ocb-modal .ocb-stock { flex: 1; display: flex; align-items: center; gap: 8px; padding: 6px 1px; }
 .ocb-modal .ocb-stock-row button { min-height: 25px; padding: 2px 6px; color: #77523d; }

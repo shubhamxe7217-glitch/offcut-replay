@@ -3,7 +3,7 @@
   const MAX_STOCKS = 8;
   const MAX_COPIES = 100;
   const mm = n => Number(n).toLocaleString("en-IN", { maximumFractionDigits: 1 });
-  const area = n => (n / 1e6).toLocaleString("en-IN", { maximumSignificantDigits: 4 }) + " m²";
+  const area = n => (n / 1e6).toLocaleString("en-IN", { maximumSignificantDigits: 5 }) + " m²";
   const money = n => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(n);
   const workerURL = new URL("batch-worker.js", document.currentScript.src).href;
   let active = null;
@@ -109,11 +109,12 @@
         <h3 id="ocb-results-title">Layout comparison</h3><p class="ocb-note" data-ui="intro">Compare the listed sheet order with alternative orders.</p>
         <div data-ui="results" hidden><table class="ocb-table"><thead><tr><th scope="col">Plan</th><th scope="col">Pieces fitted</th>
           <th scope="col">Area reused</th><th scope="col">Sheets used</th></tr></thead><tbody></tbody></table>
-          <p class="ocb-note" data-ui="value"></p><div class="ocb-views">
+          <p data-ui="gain"></p><p class="ocb-note" data-ui="value"></p><div class="ocb-views">
             <label class="ocb-field">Inspect plan<select data-ui="scenario"><option value="best">Best found</option><option value="baseline">Input order</option></select></label>
             <label class="ocb-field">Sheet layout<select data-ui="sheet"></select></label></div>
           <div data-ui="plot" class="ocb-plot"></div><p data-ui="allocation" class="ocb-summary"></p>
           <p class="ocb-unplaced" data-ui="unplaced" hidden></p><button data-action="export">Export best cut list (CSV)</button>
+          <p class="ocb-note">CSV coordinates start at the top-left of each sheet’s bounding box.</p>
         </div></section></div>`;
     document.body.append(dialog);
     active = dialog;
@@ -226,12 +227,14 @@
     }
     function results() {
       ui("results").hidden = false;
-      ui("intro").textContent = result.trials + " sheet order" + (result.trials === 1 ? "" : "s") + " evaluated with the same cut settings.";
+      ui("intro").textContent = result.trials + " sheet order" + (result.trials === 1 ? "" : "s") + " evaluated with the same cut settings. Ranked by reused area, then fitted count and fewer sheets.";
       const tbody = dialog.querySelector("tbody"); tbody.replaceChildren();
       for (const [title, value] of [["Input order", result.baseline], ["Best found", result.best]]) {
         const row = element("tr", "", tbody), heading = element("th", title, row); heading.scope = "row";
         for (const v of [value.fitCount + " / " + count(), area(value.usedArea), value.sheetCount]) element("td", v, row);
       }
+      const addedArea = result.best.usedArea - result.baseline.usedArea;
+      ui("gain").textContent = addedArea > 1e-6 ? area(addedArea) + " more material reused than in input order." : "";
       ui("value").textContent = "Best plan replacement value: " + money(result.best.value) + " at the selected sheets’ rates.";
       ui("scenario").value = "best"; views();
     }
