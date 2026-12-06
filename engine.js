@@ -172,7 +172,7 @@
         const obstacles = placements.slice().sort((a, b) => a.x - b.x);
         let best = firstPosition(sheet, obstacles, width, height, options.kerf);
         let rotated = false;
-        if (options.allowRotation && width !== height) {
+        if (options.allowRotation && !piece.grainLocked && width !== height) {
           const other = firstPosition(sheet, obstacles, height, width, options.kerf);
           if (other && (!best || other.y < best.y - EPS ||
               (Math.abs(other.y - best.y) < EPS && other.x < best.x - EPS))) {
@@ -184,7 +184,9 @@
           unplaced.push({ id: piece.id, name: piece.name, quantity: piece.quantity - copy });
           break;
         }
-        placements.push({ ...best, id: piece.id, name: piece.name, rotated });
+        const placement = { ...best, id: piece.id, name: piece.name, rotated };
+        if (piece.grainLocked) placement.grainLocked = true;
+        placements.push(placement);
         usedArea += piece.width * piece.height;
       }
     }
@@ -211,7 +213,7 @@
       return {
         id: piece.id ?? index, name: piece.name ?? "Piece",
         width: positive(piece.width, "Piece width"), height: positive(piece.height, "Piece height"),
-        quantity, index
+        quantity, index, grainLocked: piece.grainLocked === true
       };
     });
     const requested = groups.reduce((sum, p) => sum + p.quantity, 0);

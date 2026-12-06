@@ -34,7 +34,7 @@
       copies += quantity;
       if (copies > 100) throw new RangeError('A batch can request up to 100 individual pieces.');
       ids.add(id);
-      return { id, name, width, height, quantity };
+      return { id, name, width, height, quantity, grainLocked: piece.grainLocked === true };
     });
   }
 
