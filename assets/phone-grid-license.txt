@@ -1,0 +1,18 @@
+Phone calibration photograph
+
+Photis Patonis, “Methodology and Tool Development for Mobile Device Cameras
+Calibration and Evaluation of the Results”, Sensors 23(3), 1538 (2023).
+https://doi.org/10.3390/s23031538
+
+Source photograph: Figure 16, fourth panel from the left. Samsung Galaxy A52s
+5G photograph of a printed calibration target with a published 5 mm square
+pitch. Copyright 2023 Photis Patonis, licensed under Creative Commons
+Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+https://mdpi-res.com/sensors/sensors-23-01538/article_deploy/html/images/sensors-23-01538-g016.png
+
+Adaptation by Offcut Replay: cropped the 2946 × 426 published figure to the
+fourth photograph at (1823, 34) to (2314, 394), using a top-left origin and an
+exclusive bottom-right bound. Saved as a 491 × 360 RGB PNG. Reference points
+and held-out points are app annotations. The author has no affiliation with
+Offcut Replay.
