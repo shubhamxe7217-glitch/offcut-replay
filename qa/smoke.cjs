@@ -5,7 +5,7 @@ const { pathToFileURL } = require("node:url");
 const { chromium } = require("playwright");
 
 const project = path.resolve(__dirname, "..");
-const appURL = pathToFileURL(path.join(project, "index.html")).href;
+const appURL = process.env.OFFCUT_APP_URL || pathToFileURL(path.join(project, "index.html")).href;
 const evidenceDir = path.join(project, "evidence");
 const captureEvidence = process.argv.includes("--evidence");
 const pageErrors = [];
@@ -15,7 +15,7 @@ async function text(page, selector) {
 }
 
 async function openApp(browser, viewport) {
-  const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  const context = await browser.newContext({ viewport, reducedMotion: "reduce", hasTouch: viewport.width === 390 });
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   page.on("pageerror", error => pageErrors.push(error.message));
@@ -32,11 +32,41 @@ async function saveScreenshot(page, filename, fullPage = false) {
   await page.screenshot({ path: path.join(evidenceDir, filename), fullPage });
 }
 
+async function controlSelection(page) {
+  const trigger = page.locator("#batch-btn");
+  if (page.viewportSize().width === 390) await trigger.tap();
+  else await trigger.click();
+  const batch = page.locator(".ocb-modal");
+  const name = batch.locator('[name="name"]');
+  await name.fill("Workshop sheet");
+  await name.press("Control+a");
+  assert.deepEqual(await name.evaluate(el => [el.selectionStart, el.selectionEnd]), [0, 14]);
+  await name.press("End");
+  const compare = batch.locator('[data-action="run"]');
+  await compare.scrollIntoViewIfNeeded();
+  const box = await compare.boundingBox();
+  await page.mouse.move(box.x + 22, box.y + box.height / 2);
+  // Check at the second press, before the comparison moves focus.
+  await page.mouse.down({clickCount: 2});
+  const selected = await page.evaluate(() => getSelection().toString());
+  await page.mouse.up({clickCount: 2});
+  assert.equal(selected, "", "Repeated clicks must not select a button label");
+  await batch.getByText("Comparison complete.", {exact:true}).waitFor();
+  const table = await batch.locator("table").boundingBox();
+  assert.ok(table.y >= 0 && table.y + table.height <= page.viewportSize().height, "Comparison should be on screen");
+  await page.keyboard.press("Escape");
+  await batch.waitFor({state:"hidden"});
+  await page.locator("#used-stat").dblclick();
+  assert.ok(await page.evaluate(() => getSelection().toString().length > 0), "Result text should stay selectable");
+  await page.evaluate(() => getSelection().removeAllRanges());
+}
+
 async function sampleAndReplay(page) {
   assert.equal(await text(page, "#fit-count"), "7 / 7 fitted");
   assert.equal(await text(page, "#used-stat"), "0.238 m²");
   assert.equal(await text(page, "#util-stat"), "63.1%");
   assert.equal(await text(page, "#cost-stat"), "₹202.09");
+  assert.equal(await text(page, "#savings-calculation"), "0.23775 m² × ₹850/m² = ₹202.09");
   await saveScreenshot(page, "planning-workspace.png", true);
   await page.locator("#play-btn").click();
   await page.locator(".od-cut-trace").waitFor();
@@ -81,14 +111,14 @@ async function importFixture(page) {
   await dialog.locator("input[type=file]").setInputFiles(path.join(project, "assets", "calibration-sample.png"));
   await dialog.getByText("Outline detected.", { exact: false }).waitFor();
   await dialog.locator('[data-action="reference"]').click();
-  const canvas = dialog.locator("canvas");
+  const canvas = dialog.locator(".ocp-picture canvas");
   const size = await canvas.evaluate(element => ({ width: element.width, height: element.height }));
   const box = await canvas.boundingBox();
   // Endpoints of the printed 100 mm reference in the 920 × 640 fixture.
   for (const x of [225, 345]) {
     await page.mouse.click(box.x + box.width * x / size.width, box.y + box.height * 249 / size.height);
   }
-  await dialog.locator("input[type=number]").fill("100");
+  await dialog.getByLabel("Known reference length in millimetres").fill("100");
   await dialog.locator("[data-ui=dimensions]").waitFor();
   const measurement = await dialog.locator("[data-ui=dimensions]").innerText();
   const bounds = (measurement.match(/[\d.]+/g) || []).map(Number);
@@ -116,31 +146,47 @@ async function editedPlan(page) {
     await page.locator("#remove-piece").click();
   }
   assert.ok(await page.locator("#optimize-btn").isDisabled());
+  assert.equal(await text(page, "#fit-count"), "0 / 0 fitted");
+  assert.equal(await text(page, "#cost-stat"), "₹0.00");
   await page.locator("#edit-sheet").click();
   await saveForm(page, { width: 100, height: 100, rectangle: true });
   await page.locator("#settings-btn").click();
   await saveForm(page, { kerf: 0, rotation: false, rate: 1000 });
   await page.locator("#add-piece").click();
-  await saveForm(page, { name: "Coupon", width: 80, height: 50, quantity: 2 });
-  assert.equal(await text(page, "#layout-status"), "Changes pending");
-  await page.locator("#optimize-btn").click();
+  await saveForm(page, { name: "Coupon", width: 80.375, height: 49.9375, quantity: 2 });
+  assert.equal(await text(page, "#layout-status"), "Layout ready");
   assert.equal(await text(page, "#fit-count"), "2 / 2 fitted");
-  assert.equal(await text(page, "#util-stat"), "80%");
-  assert.equal(await text(page, "#cost-stat"), "₹8.00");
+  assert.equal(await text(page, "#util-stat"), "80.3%");
+  assert.equal(await text(page, "#cost-stat"), "₹8.03");
+  assert.equal(await text(page, "#savings-calculation"), "0.008027453125 m² × ₹1,000/m² = ₹8.03");
 
   await page.locator("#settings-btn").click();
   await saveForm(page, { kerf: 1 });
+  assert.equal(await text(page, "#layout-status"), "Partial fit");
+  assert.equal(await text(page, "#fit-count"), "1 / 2 fitted");
+  assert.equal(await text(page, "#util-stat"), "40.1%");
+  assert.equal(await text(page, "#cost-stat"), "₹4.01");
+  assert.match(await text(page, "#unplaced"), /1 × Coupon/);
+
+  await page.evaluate(() => {
+    const key = "offcut-replay-studio-v1";
+    const saved = JSON.parse(localStorage.getItem(key));
+    saved.pending = true;
+    localStorage.setItem(key, JSON.stringify(saved));
+  });
   await page.reload();
-  await page.getByText("Changes pending", { exact: true }).waitFor();
-  assert.ok(await page.locator("#export-btn").isDisabled());
+  assert.equal(await text(page, "#layout-status"), "Partial fit");
+  assert.ok(await page.locator("#export-btn").isEnabled());
   await page.locator("#optimize-btn").click();
   assert.equal(await text(page, "#fit-count"), "1 / 2 fitted");
-  assert.equal(await text(page, "#util-stat"), "40%");
-  assert.equal(await text(page, "#cost-stat"), "₹4.00");
-  assert.match(await text(page, "#unplaced"), /1 × Coupon/);
+  assert.equal(await text(page, "#cost-stat"), "₹4.01");
   await page.locator("#rate-btn").click();
-  await saveForm(page, { rate: 2000 });
-  assert.equal(await text(page, "#cost-stat"), "₹8.00");
+  await saveForm(page, { rate: 2000.125 });
+  assert.equal(await text(page, "#used-stat"), "0.00401 m²");
+  assert.equal(await text(page, "#cost-stat"), "₹8.03");
+  assert.equal(await text(page, "#savings-calculation"), "0.0040137265625 m² × ₹2,000.125/m² = ₹8.03");
+  await page.reload();
+  assert.equal(await text(page, "#cost-stat"), "₹8.03");
   assert.equal(await text(page, "#fit-count"), "1 / 2 fitted");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
@@ -150,11 +196,23 @@ async function editedPlan(page) {
   const csv = await fs.readFile(await download.path(), "utf8");
   assert.match(csv, /"Fitted","1","A","Coupon","1"/);
   assert.match(csv, /"Unplaced","","A","Coupon","1"/);
+
+  await page.locator(".piece-row").first().click();
+  await saveForm(page, { quantity: 3 });
+  assert.equal(await text(page, "#fit-count"), "1 / 3 fitted");
+  await page.locator("#edit-sheet").click();
+  await saveForm(page, { height: 102 });
+  assert.equal(await text(page, "#fit-count"), "2 / 3 fitted");
+  await page.locator(".piece-row").first().click();
+  await saveForm(page, { width: 48, height: 50 });
+  assert.equal(await text(page, "#fit-count"), "3 / 3 fitted");
+  assert.equal(await text(page, "#cost-stat"), "₹14.40");
 }
 
 async function mobile(browser, width) {
   const { context, page } = await openApp(browser, { width, height: 812 });
   try {
+    if (width === 390) await controlSelection(page);
     const layout = await page.evaluate(() => {
       const plot = document.querySelector("#diagram").getBoundingClientRect();
       const svg = document.querySelector("#diagram svg").getBoundingClientRect();
@@ -179,15 +237,17 @@ async function main() {
     const { context, page } = await openApp(browser, { width: 1440, height: 1080 });
     await sampleAndReplay(page);
     await svgExport(page);
+    await controlSelection(page);
     console.log("PASS sample metrics, replay and SVG download");
     await importFixture(page);
     console.log("PASS image outline detection and calibrated dimensions");
     await editedPlan(page);
-    console.log("PASS editing, kerf, partial fit, pending changes after reload, savings and CSV download");
+    console.log("PASS automatic recalculation, partial fit, savings, saved plan migration and CSV download");
     await savedRemnant(page);
     console.log("PASS saving a remnant and reusing it from the offcut library");
     await context.close();
-    for (const width of [375, 320]) await mobile(browser, width);
+    for (const width of [390, 375, 320]) await mobile(browser, width);
+    console.log("PASS desktop and 390 px button selection, touch activation and selectable inputs/results");
     assert.deepEqual(pageErrors, []);
     console.log("PASS 375 px and 320 px layouts, sample switching and browser error check");
   } finally {

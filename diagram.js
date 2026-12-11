@@ -105,14 +105,22 @@
   function drawPart(svg, part, box, index, order, colorIndex, options) {
     const pending = options.step != null && index >= options.step;
     const activeCut = !pending && index + 1 === options.step;
+    const highlighted = options.highlightedIndex === index;
     const selected = options.selectedId != null && options.selectedId === part.id;
     const shortId = String(part.id || "");
     const code = /^[a-z\d]{1,3}$/i.test(shortId) ? shortId.toUpperCase() + order : String(index + 1);
     const fullName = String(part.name || "Piece") + " " + order;
     const description = fullName + ", " + number.format(part.width) + " by " +
-      number.format(part.height) + " millimetres" + (part.rotated ? ", rotated 90 degrees" : "");
+      number.format(part.height) + " millimetres" + (part.rotated ? ", rotated 90 degrees" : "") +
+      (part.grainLocked ? ", grain locked along sheet width" : "");
     const g = node("g", { class: "od-part", "data-index": index }, svg);
     node("title", {}, g, description);
+    if (highlighted) {
+      g.setAttribute("data-highlighted", "true");
+      g.setAttribute("tabindex", "-1");
+      g.setAttribute("role", "img");
+      g.setAttribute("aria-label", description);
+    }
     if (typeof options.onSelect === "function") {
       g.setAttribute("role", "button");
       g.setAttribute("tabindex", "0");
@@ -140,6 +148,16 @@
       }, g);
     }
     partLabel(g, part, box, code, pending);
+    if (part.grainLocked && box.w >= 28 && box.h >= 26) {
+      const x = box.x + box.w - 7;
+      const y = box.y + box.h - 6;
+      node("path", {
+        d: `M${x - 15} ${y}h15m-3-2.5 3 2.5-3 2.5m-9-5-3 2.5 3 2.5`,
+        class: "od-grain", fill: "none", stroke: "#294b35", "stroke-width": 1,
+        "stroke-linecap": "round", "stroke-linejoin": "round",
+        "aria-hidden": "true", "pointer-events": "none"
+      }, g);
+    }
   }
 
   function draw(container, state) {
@@ -176,12 +194,20 @@
       { x: 0, y: 0 }, { x: sheet.width, y: 0 },
       { x: sheet.width, y: sheet.height }, { x: 0, y: sheet.height }
     ];
-    const points = polygon.map(p => (ox + p.x * scale) + "," + (oy + p.y * scale)).join(" ");
+    const projected = ring => ring.map(p => (ox + p.x * scale) + "," + (oy + p.y * scale)).join(" ");
+    const holes = sheet.holes || [];
     dimension(svg, sheetW, number.format(sheet.width) + " mm", `translate(${ox} ${oy - 17})`);
     dimension(svg, sheetH, number.format(sheet.height) + " mm", `translate(${ox - 18} ${oy + sheetH}) rotate(-90)`);
-    node("polygon", {
-      points, fill: `url(#${state.prefix}hatch)`, stroke: "#877755", "stroke-width": 1.7, "stroke-linejoin": "round"
+    node("path", {
+      class: "od-stock",
+      d: [polygon, ...holes].map(ring => "M" + projected(ring) + "Z").join(" "), "fill-rule": "evenodd",
+      fill: `url(#${state.prefix}hatch)`, stroke: "#877755", "stroke-width": 1.7, "stroke-linejoin": "round"
     }, svg);
+    holes.forEach((ring, i) => {
+      const zone = node("polygon", {class: "od-zone", points: projected(ring), fill: "#f4d7cf",
+        stroke: "#904437", "stroke-dasharray": "4 2", "stroke-width": 1.5}, svg);
+      node("title", {}, zone, "No-cut zone " + (i + 1));
+    });
     if (options.remnant) {
       const r = options.remnant;
       const box = node("rect", {

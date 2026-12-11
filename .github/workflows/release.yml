@@ -2,6 +2,8 @@ name: Test and package Offcut Replay
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -11,8 +13,12 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
+    outputs:
+      archive: ${{ steps.build.outputs.archive }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -29,12 +35,43 @@ jobs:
       - name: Test the browser workflow
         run: npm test --prefix qa
       - name: Build offline release
-        run: node scripts/release.cjs
+        id: build
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == [vV]* ]]; then
+            node scripts/release.cjs "$GITHUB_REF_NAME"
+          else
+            node scripts/release.cjs
+          fi
       - name: Verify archive integrity
-        run: unzip -t dist/offcut-replay-1.0.0.zip
+        env:
+          ARCHIVE: ${{ steps.build.outputs.archive }}
+        run: unzip -t "dist/$ARCHIVE"
       - name: Upload runnable ZIP
         uses: actions/upload-artifact@v7
         with:
-          path: dist/offcut-replay-1.0.0.zip
+          path: dist/${{ steps.build.outputs.archive }}
           archive: false
           if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.package.outputs.archive }}
+          path: dist
+          skip-decompress: true
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE: ${{ needs.package.outputs.archive }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "dist/$ARCHIVE" --verify-tag \
+            --title "Offcut Replay $GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"

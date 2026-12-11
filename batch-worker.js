@@ -1,6 +1,6 @@
 "use strict";
 
-importScripts("engine.js", "batch.js");
+importScripts("engine.js" + self.location.search, "batch.js" + self.location.search);
 self.onmessage = event => {
   const { stocks, pieces, options } = event.data;
   try {

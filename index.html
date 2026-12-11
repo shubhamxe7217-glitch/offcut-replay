@@ -5,18 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1c3c2f" />
     <title>Offcut Replay · Material planner</title>
-    <link rel="stylesheet" href="studio.css" />
-    <link rel="stylesheet" href="diagram.css" />
-    <link rel="stylesheet" href="photo.css" />
-    <link rel="stylesheet" href="library.css" />
-    <link rel="stylesheet" href="batch.css" />
-    <script defer src="engine.js"></script>
-    <script defer src="diagram.js"></script>
-    <script defer src="photo.js"></script>
-    <script defer src="library.js"></script>
-    <script defer src="batch.js"></script>
-    <script defer src="batch-ui.js"></script>
-    <script defer src="studio.js"></script>
+    <link rel="stylesheet" href="studio.css?v=1.1.0" />
+    <link rel="stylesheet" href="diagram.css?v=1.1.0" />
+    <link rel="stylesheet" href="photo.css?v=1.1.0" />
+    <link rel="stylesheet" href="library.css?v=1.1.0" />
+    <link rel="stylesheet" href="batch.css?v=1.1.0" />
+    <script defer src="engine.js?v=1.1.0"></script>
+    <script defer src="zones.js?v=1.1.0"></script>
+    <script defer src="diagram.js?v=1.1.0"></script>
+    <script defer src="cutsheet.js?v=1.1.0"></script>
+    <script defer src="perspective.js?v=1.1.0"></script>
+    <script defer src="reference.js?v=1.1.0"></script>
+    <script defer src="photo.js?v=1.1.0"></script>
+    <script defer src="library.js?v=1.1.0"></script>
+    <script defer src="batch.js?v=1.1.0"></script>
+    <script defer src="batch-ui.js?v=1.1.0"></script>
+    <script defer src="studio.js?v=1.1.0"></script>
   </head>
   <body>
     <a class="skip" href="#workspace">Skip to workspace</a>
@@ -53,8 +57,11 @@
             before you pick up a tool.
           </p>
           <div class="hero-actions">
-            <button id="batch-btn" class="button primary">
-              <span data-icon="nest"></span>Virtual batch planner
+            <button id="judge-demo-btn" class="button primary">
+              <span data-icon="play"></span>Try the 30-second demo
+            </button>
+            <button id="batch-btn" class="text-btn">
+              Virtual batch planner <span data-icon="nest"></span>
             </button>
             <button id="import-btn" class="text-btn">
               Import sheet photo <span data-icon="scan"></span>
@@ -94,6 +101,7 @@
               <div class="sheet-footer">
                 <span id="sheet-source"></span><button id="sample-btn" class="small-link">Use a sample</button><span id="sheet-area"></span>
               </div>
+              <button type="button" id="zones-btn" class="small-link">Mark holes or damage</button>
             </section>
             <section class="card pieces-card">
               <div class="card-heading">
@@ -125,6 +133,7 @@
             <div class="plot-legend">
               <span><i class="key-piece"></i>Planned piece</span
               ><span><i class="key-scrap"></i>Remaining sheet</span
+              ><span id="zone-key" hidden><i class="key-zone"></i>No-cut zone</span
               ><span class="fit-count" id="fit-count"></span
               ><button
                 id="csv-btn"
@@ -132,6 +141,9 @@
                 title="Download dimensions and coordinates as CSV"
               >
                 <span data-icon="download"></span>Cut list
+              </button>
+              <button id="print-cut-sheet" class="small-link">
+                <span data-icon="print"></span>Print cut sheet
               </button>
             </div>
             <div id="unplaced" class="notice" hidden></div>
@@ -203,14 +215,16 @@
           <article>
             <span class="stat-symbol" data-icon="coins"></span>
             <div>
-              <h3>Estimated savings</h3>
-              <strong id="cost-stat"></strong><small id="rate-stat"></small>
+              <h3>Estimated replacement value</h3>
+              <strong id="cost-stat"></strong>
+              <small id="savings-calculation"></small>
+              <small>Actual savings depend on purchases avoided.</small>
             </div>
           </article>
         </div>
       </section>
       <footer>
-        <span>Offcut Replay</span><span>Material planning studio</span>
+        <span>Offcut Replay</span><span>Material planning studio · v1.1.0</span>
       </footer>
     </main>
     <dialog id="editor" aria-labelledby="editor-title">
@@ -223,5 +237,16 @@
       <div id="editor-body"></div>
     </dialog>
     <div role="status" aria-live="polite" id="toast" class="toast"></div>
+    <dialog id="cut-sheet" aria-labelledby="cut-sheet-title">
+      <div class="cut-sheet-controls">
+        <h2 id="cut-sheet-title">Print cut sheet</h2>
+        <button id="cut-sheet-svg" class="button subtle" type="button">Download numbered SVG</button>
+        <button id="cut-sheet-print" class="button optimize" type="button">Print / Save as PDF</button>
+        <button id="cut-sheet-close" class="icon-btn" type="button" aria-label="Close cut sheet">
+          <span data-icon="x"></span>
+        </button>
+      </div>
+      <div id="cut-sheet-pages"></div>
+    </dialog>
   </body>
 </html>

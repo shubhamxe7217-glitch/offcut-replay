@@ -1,0 +1,200 @@
+Offcut Replay v1.1.0 — local preview verification
+11 December 2026 · Windows · Node.js v25.6.1 · Playwright 1.65.2 · Chromium
+
+Latest local package after the button interaction fix
+node scripts/release.cjs — 25 files, 1291625 bytes
+SHA-256 9C11999C7B9580FC0BCE050D533B14E38B60088B645735A29DD8359D9E77C8C9
+PASS all extracted files matched the source files by SHA-256.
+PASS 51 Node tests, zero failures or skips.
+PASS Chromium 390 px touch long press on Compare layouts produced no selection or copy event.
+The smoke, photo-fit and judge scripts opened the extracted index.html using OFFCUT_APP_URL.
+The other browser checks used the checkout and the local HTTP worker.
+> offcut-replay-browser-checks@1.0.0 test
+> node smoke.cjs && node batch.cjs && node perspective.cjs && node cutsheet.cjs && node photo-fit.cjs && node judge.cjs
+
+PASS sample metrics, replay and SVG download
+PASS image outline detection and calibrated dimensions
+PASS automatic recalculation, partial fit, savings, saved plan migration and CSV download
+PASS saving a remnant and reusing it from the offcut library
+PASS desktop and 390 px button selection, touch activation and selectable inputs/results
+PASS 375 px and 320 px layouts, sample switching and browser error check
+PASS batch comparison, sheet selection and cut manifest in HTTP worker
+PASS batch comparison, sheet selection and cut manifest in offline file mode; photo and stock persistence verified
+Photo checks passed for the offline sample, tilted phone grid and four-corner calibration.
+PASS dense cut sheet diagrams, coordinate tables and PDF pagination
+PASS grain editing and persistence, shared kerf, SVG and print controls
+PASS prints the selected stock from both batch allocations
+PASS uploaded 600 × 400 board, 100 mm reference, 605 × 100 part rotation off: 600/0 → 625/1 → 600/0; final plan and CSV agree
+PASS PNG upload: trapezium 60 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: rhombus 80 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: triangle 100 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: U-shape 120 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: curved-edge 140 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: hole 160 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS editable single and batch exclusions, invalid-zone blocking, persistence, sheet resize, print and direct batch PNG import
+PASS one-action workshop demo, actual rail layouts, both CSVs and workspace preservation at 1440 px
+PASS one-action workshop demo, actual rail layouts, both CSVs and workspace preservation at 390 px
+
+Earlier preview verification before the button interaction fix
+
+Each command below exited 0. The controlled upload tests use synthetic PNGs.
+The separate phone-grid test uses the published image credited in EVIDENCE.md.
+Physical offcut, tape measurements and paper-template validation remain pending.
+
+node --test "tests/*.test.cjs"
+✔ a matched-settings stock-order comparison recovers all three outstanding shelf rails (103.1657ms)
+✔ applies the chosen rotation setting to the input-order baseline and to the search (1.3043ms)
+✔ conserves copies, original dimensions, polygon containment, kerf and stock-specific value (60.5671ms)
+✔ breaks equal-coverage ties using opened sheet count and then total opened area (1.0569ms)
+✔ prefers larger fitted area even if fewer parts fit, then prefers more parts on equal area (7.8272ms)
+✔ empty inventory preserves the whole demand and empty demand opens no stock (0.5986ms)
+✔ shares geometry work between equivalent physical stocks and repeated remaining requests (35.5428ms)
+✔ bounds larger jobs, rejects ambiguous demand and matches the asynchronous fallback (13.834ms)
+✔ respects an exact kerf gap and accounts only for reused area (70.3572ms)
+✔ rotation is reported in the original sheet frame and can be disabled (26.8568ms)
+✔ rejects a rectangle that bridges an indentation with all four corners on the sheet (5.8275ms)
+✔ checks sloping boundaries along the full height (1.3414ms)
+✔ estimates utilization from only the placed requests (0.8062ms)
+✔ empty lists and invalid inputs are explicit (2.1333ms)
+✔ handles nearly level contour vertices from image coordinates (19.8989ms)
+✔ mixed requests stay inside a concave sheet and keep their pairwise clearance (67.5063ms)
+✔ a grain lock prevents rotation in both packing directions (5.5821ms)
+✔ batch carries each grain lock until a correctly oriented stock can fit it (136.3716ms)
+✔ persists one remnant per source plan across library instances (8.6942ms)
+✔ skips unrelated and damaged entries and can replace an unreadable record (21.6428ms)
+✔ rejects unmeasured rectangles and reports storage failures (1.8891ms)
+✔ a part spanning an internal zone is unplaced, even with every corner on material (19.4576ms)
+✔ sloping and concave no-cut polygons preserve usable space inside their bounding boxes (30.2579ms)
+✔ recovery excludes multiple zones and reserves kerf against placed parts (2.3385ms)
+✔ invalid geometry fails closed in validation, placement, recovery and batch (14.8134ms)
+✔ equal-area stocks with different zone locations keep distinct batch fits (10.6617ms)
+✔ rectifies an oblique A4 reference and an independent notched sheet (8.2225ms)
+✔ affine camera reduces to two-axis scale and translation (0.6945ms)
+✔ rejects crossed, tiny and near-collinear reference corners (2.3408ms)
+✔ rejects an outline that crosses the perspective horizon (0.8582ms)
+✔ measures a held-out grid rectangle in the published tilted Samsung phone photo (819.4289ms)
+✔ isolates the largest material while retaining the concavity (60.1478ms)
+✔ avoids filling detected internal holes (25.2045ms)
+✔ retains a small detected edge notch and interior gap (3.2332ms)
+✔ rejects a noisy mask when its exclusions exceed the safe tracing limit (4.5507ms)
+✔ requires a visible edge and rejects empty scenes (36.6034ms)
+✔ converts known distances and keeps an origin-relative polygon (5.49ms)
+✔ aligns the measured sheet to its reference edge when requested (1.1622ms)
+✔ maps exclusion zones with the outline under both calibration methods (7.7965ms)
+✔ blocks incomplete, intersecting, nested, and edge-crossing exclusion zones (3.0577ms)
+✔ rejects self-intersections, folded edges and invalid references (0.9741ms)
+✔ finds a light rectangle within stock and orders corners for perspective (153.6096ms)
+✔ ignores white background, a strip and an area crossing the sheet boundary (44.4846ms)
+✔ keeps the sheet edges available, applies exactly one kerf to fitted pieces (13.9591ms)
+✔ recovers a part between two pieces while preserving clearance on both sides (2.5699ms)
+✔ recovers rectangle from an offset concave sheet and keeps notch excluded (2.1165ms)
+✔ optimizes an empty triangle and a slender slanted strip between vertex heights (9.7434ms)
+✔ never crosses an active obstacle or sloping side (12.68ms)
+✔ matches independent exhaustive integer rectangles on 50 small notched layouts (90.1703ms)
+✔ checks all blockers even when their combined event count exceeds the row budget (71.396ms)
+✔ rejects invalid clearances, outlines and placement geometry (2.4968ms)
+ℹ tests 51
+ℹ suites 0
+ℹ pass 51
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12651.2855
+
+node scripts/benchmark.cjs
+Synthetic stock-order benchmark | seed 20261206 | jobs SHA-256 7043dbc6e2c59859c92f32206fb33c1afa59c2c19997f4fdf5e4573a6d92d28d
+Job  Trials  Requested   Input mm²    Best mm²    Gain mm²  Fitted input→best  Sheets input→best
+J01     24         27      439275      439275           0              16→16                4→4
+J02     24         15      315350      315350           0              15→15                4→3
+J03     24         27      465275      483900       18625              19→23                4→4
+J04     24         24      394375      394375           0              16→16                4→4
+J05     24         17      354050      368450       14400              15→16                4→4
+J06     24         28      354050      354050           0              13→13                4→4
+J07     24         21      456000      456000           0              17→17                4→4
+J08     24         17      231375      231375           0              12→12                4→4
+J09     24         24      243450      311150       67700              16→17                4→4
+J10     24         28      436000      436000           0              14→14                4→4
+J11     24         20      313250      321825        8575              16→15                4→4
+J12     24         28      350200      368925       18725              19→18                4→4
+J13     24         15      320600      320600           0              15→15                3→3
+J14     24         23      466125      480650       14525              17→17                4→4
+J15     24         16      410125      410125           0              14→14                4→4
+J16     24         26      382300      382900         600              14→15                4→4
+J17     24         28      298200      298200           0                9→9                4→4
+J18     24         28      359475      359475           0              15→15                4→4
+J19     24         30      402750      402750           0              19→19                4→4
+J20     24         20      360025      418525       58500              18→20                4→4
+J21     24         25      371775      377825        6050              15→15                4→4
+J22     24         23      440900      444400        3500              18→17                4→4
+J23     24         30      514300      525350       11050              15→17                4→4
+J24     24         18      360175      360175           0              14→14                4→4
+J25     24         26      586150      630375       44225              21→23                4→4
+J26     24         16      260750      260750           0              16→16                3→3
+J27     24         29      328200      328200           0              12→12                4→4
+J28     24         27      392200      402000        9800              13→18                4→4
+J29     24         30      394250      405750       11500              22→22                4→4
+J30     24         20      309800      317500        7700              12→12                4→4
+
+Across 30 jobs, 120 stocks were offered (23 concave) for 706 requested pieces.
+Fitted area improved in 15 jobs, tied in 15 and decreased in 0.
+The search includes the input order and ranks by fitted area first, so a tie is the lowest expected outcome.
+Total fitted area went from 11.310750 to 11.606225 m², a gain of 0.295475 m² (2.61% of input-order fitted area).
+Total fitted pieces went from 467 to 482.
+Stocks carrying at least one piece went from 118 to 117.
+Jobs with lower fitted area (none), fewer fitted pieces (J11, J12, J22), or more stocks used (none).
+Each job starts with fresh stock. Piece counts give every part equal weight regardless of size. The results describe simulated material use for these 30 inputs.
+
+npm ci --prefix qa
+PASS installed the two locked packages.
+From qa/ — npx --no-install playwright install chromium
+PASS browser installation check.
+
+From qa/ — npm test
+> offcut-replay-browser-checks@1.0.0 test
+> node smoke.cjs && node batch.cjs && node perspective.cjs && node cutsheet.cjs && node photo-fit.cjs && node judge.cjs
+
+PASS sample metrics, replay and SVG download
+PASS image outline detection and calibrated dimensions
+PASS automatic recalculation, partial fit, savings, saved plan migration and CSV download
+PASS saving a remnant and reusing it from the offcut library
+PASS 375 px and 320 px layouts, sample switching and browser error check
+PASS batch comparison, sheet selection and cut manifest in HTTP worker
+PASS batch comparison, sheet selection and cut manifest in offline file mode; photo and stock persistence verified
+Photo checks passed for the offline sample, tilted phone grid and four-corner calibration.
+PASS dense cut sheet diagrams, coordinate tables and PDF pagination
+PASS grain editing and persistence, shared kerf, SVG and print controls
+PASS prints the selected stock from both batch allocations
+PASS uploaded 600 × 400 board, 100 mm reference, 605 × 100 part rotation off: 600/0 → 625/1 → 600/0; final plan and CSV agree
+PASS PNG upload: trapezium 60 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: rhombus 80 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: triangle 100 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: U-shape 120 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: curved-edge 140 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: hole 160 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS editable single and batch exclusions, invalid-zone blocking, persistence, sheet resize, print and direct batch PNG import
+PASS one-action workshop demo, actual rail layouts, both CSVs and workspace preservation at 1440 px
+PASS one-action workshop demo, actual rail layouts, both CSVs and workspace preservation at 390 px
+
+node scripts/release.cjs
+Built dist/offcut-replay-1.1.0.zip (25 files, 1291325 bytes)
+SHA-256 CC406106FDF37CFE4DDAE9CD14886172B5D8B6EB8B123386BBCC622BE4E9AF69
+PASS Expand-Archive to a fresh temporary folder. Every extracted file matched the corresponding source SHA-256.
+
+Chromium opened the extracted index.html over file:// using OFFCUT_APP_URL.
+node qa/judge.cjs --evidence
+PASS one-action workshop demo, actual rail layouts, both CSVs and workspace preservation at 1440 px
+PASS one-action workshop demo, actual rail layouts, both CSVs and workspace preservation at 390 px
+
+node qa/photo-fit.cjs --evidence
+PASS uploaded 600 × 400 board, 100 mm reference, 605 × 100 part rotation off: 600/0 → 625/1 → 600/0; final plan and CSV agree
+PASS PNG upload: trapezium 60 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: rhombus 80 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: triangle 100 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: U-shape 120 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: curved-edge 140 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS PNG upload: hole 160 mm reference; valid coupon fitted, crossing rejected; single/batch SVG positions match CSV
+PASS editable single and batch exclusions, invalid-zone blocking, persistence, sheet resize, print and direct batch PNG import
+
+git diff --check
+PASS no whitespace errors.

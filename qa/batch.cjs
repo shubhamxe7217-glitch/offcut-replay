@@ -28,9 +28,9 @@ async function addPhoto(page, frame) {
   await dialog.locator("input[type=file]").setInputFiles(path.join(root, "assets", "calibration-sample.png"));
   await dialog.getByText("Outline detected.", { exact:false }).waitFor();
   await dialog.locator('[data-action="reference"]').click();
-  const canvas = dialog.locator("canvas"), box = await canvas.boundingBox();
+  const canvas = dialog.locator(".ocp-picture canvas"), box = await canvas.boundingBox();
   for (const x of [225,345]) await page.mouse.click(box.x + box.width*x/920, box.y + box.height*249/640);
-  await dialog.locator("input[type=number]").fill("100");
+  await dialog.getByLabel("Known reference length in millimetres").fill("100");
   await dialog.locator('[data-action="accept"]').click();
   await frame.getByText("Calibrated bench sheet", {exact:true}).waitFor();
 }
@@ -81,24 +81,31 @@ async function batch(browser, url, served) {
     }
     await frame.locator('[data-ui="sheet"]').selectOption("4");
     assert.equal(await frame.locator(".od-part").count(),2);
-    await frame.locator('[data-ui="scenario"]').selectOption("baseline");
-    assert.match(await frame.locator('[data-ui="unplaced"]').innerText(), /3 × Shelf rail/);
     const [download]=await Promise.all([page.waitForEvent("download"),frame.locator('[data-action="export"]').click()]);
-    assert.match(download.suggestedFilename(), /batch.*\.csv/);
+    assert.match(download.suggestedFilename(), /batch-best.*\.csv/);
     const csv=await fs.readFile(await download.path(),"utf8");
     assert.match(csv, /"Sheet name".*"X \(mm\)".*"Y \(mm\)"/);
     const placed=csv.split("\r\n").filter(row=>row.startsWith('"Fitted"'));
     assert.equal(placed.length,27);
     assert.equal(new Set(placed.map(line=>line.split(",")[1])).size,5);
+    await frame.locator('[data-ui="scenario"]').selectOption("baseline");
+    assert.match(await frame.locator('[data-ui="unplaced"]').innerText(), /3 × Shelf rail/);
+    const [baselineDownload]=await Promise.all([page.waitForEvent("download"),frame.locator('[data-action="export"]').click()]);
+    assert.match(baselineDownload.suggestedFilename(), /batch-input-order.*\.csv/);
+    const baselineRows=(await fs.readFile(await baselineDownload.path(),"utf8")).split("\r\n");
+    assert.equal(baselineRows.filter(row=>row.startsWith('"Fitted"')).length,24);
+    assert.match(baselineRows.find(row=>row.startsWith('"Unplaced"')), /"A","Shelf rail","3"/);
     if (!served) {
       await frame.locator('[data-action="restore"]').click();
-      assert.equal(await frame.locator(".ocb-stock input:checked").count(),3);
+      assert.equal(await frame.locator(".ocb-stock input").count(),3);
+      assert.equal(await frame.locator(".ocb-stock input:checked").count(),2);
+      assert.equal(await frame.getByRole("checkbox",{name:/Bench square/}).isChecked(),false);
       await frame.getByRole("button",{name:"Remove Bench square",exact:true}).click();
       assert.equal(await frame.locator(".ocb-stock input:checked").count(),2);
       // Reload resets the spy, so worker absence plus a complete local search verifies file mode.
       assert.equal(workers.length,0);
     } else {
-      assert.ok(workers.some(u=>u.endsWith("batch-worker.js")));
+      assert.ok(workers.some(u=>new URL(u).pathname.endsWith("/batch-worker.js")));
       assert.equal(await page.evaluate(()=>window.cooperativeRuns),0);
     }
     await page.setViewportSize({width:375,height:812});

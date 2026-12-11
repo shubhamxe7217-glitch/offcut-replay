@@ -39,6 +39,19 @@ button {
   cursor: pointer;
   color: inherit;
 }
+/* Keep rapid taps and small pointer movements from selecting control labels. */
+button,
+[role="button"],
+summary,
+.topbar a,
+.ocp-file,
+.ocb-stock,
+label.check {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
 a {
   color: inherit;
   text-decoration: none;
@@ -678,6 +691,9 @@ h2 {
   font-size: 11px;
   color: #667461;
 }
+#savings-calculation {
+  overflow-wrap: anywhere;
+}
 footer {
   display: flex;
   justify-content: space-between;
@@ -758,6 +774,42 @@ footer span:first-child {
   font-size: 13px;
   color: #894832;
 }
+.zone-editor {
+  box-sizing: border-box;
+  width: min(35rem, calc(100% - 1.5rem));
+  max-height: 90dvh;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid #a4ae9f;
+  border-radius: 14px;
+  color: #22382c;
+  background: #fcfcf7;
+}
+.zone-editor::backdrop { background: rgb(25 38 32 / 54%); }
+.zone-editor header, .zone-editor footer, .zone-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.zone-editor header h2 { margin: 0; }
+.zone-editor p { font-size: .9rem; line-height: 1.45; }
+.zone-map {
+  display: block;
+  width: 100%;
+  height: 160px;
+  background: #f1f4eb;
+  border: 1px solid #bac3b7;
+}
+.zone-stock { fill: #e8d8b4; stroke: #806d50; stroke-width: 2px; }
+.zone-exclusion { fill: #f4d7cf; stroke: #a35142; stroke-width: 2px; }
+.zone-exclusion.selected { stroke-width: 3px; stroke-dasharray: 4 2; }
+.zone-list label { flex: 1; font-weight: 600; font-size: .85rem; }
+.zone-list textarea { display: block; width: 100%; box-sizing: border-box; padding: 6px; }
+.zone-list > div { margin: 10px 0; }
+.zone-editor footer { margin-top: 16px; }
+#zones-btn { margin-top: 8px; }
+.key-zone { background: #f4d7cf; border: 1px dashed #9b4c3f; }
+#zone-key[hidden] { display: none; }
 .form-error:empty {
   display: none;
 }
@@ -1078,6 +1130,12 @@ footer span:first-child {
     grid-column: 2;
     grid-row: 1/3;
     text-align: right;
+  }
+  #cost-stat {
+    grid-row: 1;
+  }
+  #savings-calculation {
+    grid-column: 1 / -1;
   }
   .replay {
     gap: 8px;

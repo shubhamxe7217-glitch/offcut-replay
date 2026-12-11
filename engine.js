@@ -1,4 +1,4 @@
-/* All geometry is in millimetres. The sheet may be a concave simple polygon. */
+/* Sheet outlines and optional internal no-cut zones are simple polygons in millimetres. */
 (function (root) {
   "use strict";
 
@@ -18,25 +18,99 @@
       const height = positive(sheet.height, "Sheet height");
       return [{ x: 0, y: 0 }, { x: width, y: 0 }, { x: width, y: height }, { x: 0, y: height }];
     }
-    if (!Array.isArray(sheet.polygon) || sheet.polygon.length < 3) {
-      throw new RangeError("The sheet needs at least three outline points.");
-    }
-    return sheet.polygon.map(({ x, y }) => {
-      if (!Number.isFinite(x) || !Number.isFinite(y)) {
-        throw new RangeError("Sheet outline coordinates must be finite.");
-      }
-      return { x, y };
-    });
+    return readRing(sheet.polygon, "Sheet outline");
   }
 
   function polygonArea(points) {
     let twiceArea = 0;
+    const origin = points[0];
     let previous = points[points.length - 1];
     for (const point of points) {
-      twiceArea += previous.x * point.y - previous.y * point.x;
+      twiceArea += cross(origin, previous, point);
       previous = point;
     }
     return Math.abs(twiceArea) / 2;
+  }
+
+  function cross(a, b, p) {
+    return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  }
+
+  function onSegment(a, b, p) {
+    return p.x >= Math.min(a.x, b.x) - EPS && p.x <= Math.max(a.x, b.x) + EPS &&
+      p.y >= Math.min(a.y, b.y) - EPS && p.y <= Math.max(a.y, b.y) + EPS &&
+      Math.abs(cross(a, b, p)) <= EPS * Math.hypot(b.x - a.x, b.y - a.y);
+  }
+
+  function segmentsMeet(a, b, c, d) {
+    return onSegment(a, b, c) || onSegment(a, b, d) || onSegment(c, d, a) || onSegment(c, d, b) ||
+      ((cross(a, b, c) > 0) !== (cross(a, b, d) > 0) &&
+       (cross(c, d, a) > 0) !== (cross(c, d, b) > 0));
+  }
+
+  function readRing(raw, label) {
+    if (!Array.isArray(raw) || raw.length < 3) throw new RangeError(label + " needs at least three points.");
+    const points = Array.from(raw, p => {
+      if (!Number.isFinite(p?.x) || !Number.isFinite(p?.y)) throw new RangeError(label + " coordinates must be finite.");
+      return { x: p.x, y: p.y };
+    });
+    // Accept an explicitly closed polygon as well as the app's open vertex list.
+    if (points.length > 3 && points[0].x === points.at(-1).x && points[0].y === points.at(-1).y) points.pop();
+    const area = polygonArea(points);
+    if (!Number.isFinite(area) || area <= EPS) throw new RangeError(label + " must enclose a finite area.");
+    for (let i = 0; i < points.length; i++) {
+      const next = (i + 1) % points.length;
+      const a = points[i], b = points[next], previous = points[(i + points.length - 1) % points.length];
+      if (onSegment(previous, a, b) || onSegment(a, b, previous)) {
+        throw new RangeError(label + " has a repeated point or folded edge.");
+      }
+      for (let j = i + 1; j < points.length; j++) {
+        const after = (j + 1) % points.length;
+        if (j !== next && after !== i && segmentsMeet(a, b, points[j], points[after])) {
+          throw new RangeError(label + " must not cross or touch itself.");
+        }
+      }
+    }
+    return points;
+  }
+
+  function boundariesMeet(first, second) {
+    return first.some((a, i) => second.some((c, j) =>
+      segmentsMeet(a, first[(i + 1) % first.length], c, second[(j + 1) % second.length])));
+  }
+
+  // Used after ruling out boundary contact. One vertex then establishes nesting.
+  function containsPoint(ring, point) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[i], b = ring[j];
+      if ((a.y > point.y) !== (b.y > point.y) &&
+          point.x < a.x + (point.y - a.y) * (b.x - a.x) / (b.y - a.y)) inside = !inside;
+    }
+    return inside;
+  }
+
+  function validateSheet(sheet) {
+    if (!sheet || typeof sheet !== "object") throw new RangeError("Provide a measured sheet.");
+    const polygon = getOutline(sheet);
+    const rawHoles = sheet.holes === undefined ? [] : sheet.holes;
+    if (!Array.isArray(rawHoles)) throw new RangeError("No-cut zones must be a list of polygons.");
+    const holes = Array.from(rawHoles, (ring, i) => readRing(ring, "No-cut zone " + (i + 1)));
+    let sheetArea = polygonArea(polygon);
+    holes.forEach((hole, i) => {
+      if (boundariesMeet(hole, polygon) || !containsPoint(polygon, hole[0])) {
+        throw new RangeError("No-cut zone " + (i + 1) + " must lie strictly inside the sheet outline.");
+      }
+      for (let j = 0; j < i; j++) {
+        const other = holes[j];
+        if (boundariesMeet(hole, other) || containsPoint(other, hole[0]) || containsPoint(hole, other[0])) {
+          throw new RangeError("No-cut zones must not overlap, contain or touch one another.");
+        }
+      }
+      sheetArea -= polygonArea(hole);
+    });
+    if (!Number.isFinite(sheetArea) || sheetArea <= EPS) throw new RangeError("The sheet must enclose usable area.");
+    return { polygon, holes, sheetArea };
   }
 
   function readKerf(value = 0) {
@@ -47,37 +121,45 @@
 
   // Between consecutive vertex heights, left and right boundaries are linear.
   // Their extreme x values across the entire band occur at its two ends.
-  function prepareSheet(points) {
-    const levels = [...new Set(points.map(point => point.y))].sort((a, b) => a - b);
+  function prepareSheet(rings) {
+    const levels = [...new Set(rings.flatMap(ring => ring.map(point => point.y)))].sort((a, b) => a - b);
     const edges = [];
-    let previous = points[points.length - 1];
-    for (const point of points) {
-      if (point.y !== previous.y) {
-        edges.push({
-          low: Math.min(previous.y, point.y),
-          high: Math.max(previous.y, point.y),
-          x: previous.x,
-          y: previous.y,
-          slope: (point.x - previous.x) / (point.y - previous.y)
-        });
+    // Across disjoint interior rings, each edge crossing toggles material on/off.
+    for (const ring of rings) {
+      let previous = ring[ring.length - 1];
+      for (const point of ring) {
+        if (point.y !== previous.y) {
+          edges.push({
+            low: Math.min(previous.y, point.y),
+            high: Math.max(previous.y, point.y),
+            x: previous.x,
+            y: previous.y,
+            endX: point.x,
+            endY: point.y,
+            slope: (point.x - previous.x) / (point.y - previous.y)
+          });
+        }
+        previous = point;
       }
-      previous = point;
     }
     const bands = [];
     for (let i = 1; i < levels.length; i++) {
       const top = levels[i - 1];
       const bottom = levels[i];
-      const middle = (top + bottom) / 2;
       const crossing = edges.filter(edge => edge.low <= top && edge.high >= bottom);
-      crossing.sort((a, b) => xAt(a, middle) - xAt(b, middle));
+      // Rings do not cross inside a band. Compare the other end when two
+      // edges meet at its top, even when no representable midpoint exists.
+      crossing.sort((a, b) => xAt(a, top) - xAt(b, top) || xAt(a, bottom) - xAt(b, bottom));
       if (crossing.length % 2) throw new RangeError("Check the sheet outline.");
       bands.push({ top, bottom, crossing });
     }
-    return { levels, bands, cache: new Map() };
+    return { levels, bands, cache: new Map(), hasHoles: rings.length > 1 };
   }
 
   function xAt(edge, y) {
-    return edge.x + (y - edge.y) * edge.slope;
+    if (y === edge.y) return edge.x;
+    if (y === edge.endY) return edge.endX;
+    return edge.x + ((y - edge.y) / (edge.endY - edge.y)) * (edge.endX - edge.x);
   }
 
   function intersectIntervals(first, second) {
@@ -124,7 +206,9 @@
   function firstPosition(sheet, obstacles, width, height, gap) {
     const minY = sheet.levels[0];
     const maxY = sheet.levels[sheet.levels.length - 1] - height;
-    if (maxY < minY - EPS) return null;
+    // Never round a piece through a no-cut boundary, even by the fit tolerance.
+    const boundaryTolerance = sheet.hasHoles ? 0 : EPS;
+    if (maxY < minY - boundaryTolerance) return null;
     const rows = new Set([minY, maxY]);
     function addRow(y) {
       if (y >= minY - EPS && y <= maxY + EPS) {
@@ -148,14 +232,14 @@
     for (const y of [...rows].sort((a, b) => a - b)) {
       for (const [start, end] of usableSpans(sheet, y, height)) {
         let x = start;
-        if (x + width > end + EPS) continue;
+        if (x + width > end + boundaryTolerance) continue;
         for (const other of obstacles) {
           if (x + width + gap <= other.x + EPS) break;
           if (y + height + gap <= other.y + EPS || y >= other.y + other.height + gap - EPS) continue;
           x = Math.max(x, other.x + other.width + gap);
-          if (x + width > end + EPS) break;
+          if (x + width > end + boundaryTolerance) break;
         }
-        if (x + width <= end + EPS) return { x, y, width, height };
+        if (x + width <= end + boundaryTolerance) return { x, y, width, height };
       }
     }
     return null;
@@ -200,9 +284,7 @@
   }
 
   function optimize(sheet, pieces, options = {}) {
-    const points = getOutline(sheet);
-    const sheetArea = polygonArea(points);
-    if (sheetArea <= EPS) throw new RangeError("The sheet outline must enclose an area.");
+    const { polygon, holes, sheetArea } = validateSheet(sheet);
     const kerf = readKerf(options.kerf);
     const settings = { kerf, allowRotation: options.allowRotation !== false };
     const groups = pieces.map((piece, index) => {
@@ -223,8 +305,9 @@
       p => Math.min(p.width, p.height),
       p => -p.width * p.height
     ];
-    const vertical = prepareSheet(points);
-    const horizontal = prepareSheet(points.map(({ x, y }) => ({ x: y, y: x })));
+    const rings = [polygon, ...holes];
+    const vertical = prepareSheet(rings);
+    const horizontal = prepareSheet(rings.map(ring => ring.map(({ x, y }) => ({ x: y, y: x }))));
     const tried = new Set();
     let best = null;
     for (const score of orders) {
@@ -310,8 +393,7 @@
   // When all event rows are retained this search is exact on an orthogonal
   // outline. Sloping or especially detailed outlines use a bounded heuristic.
   function findRemnant(sheet, placements, kerf = 0) {
-    const points = getOutline(sheet);
-    if (polygonArea(points) <= EPS) throw new RangeError("The sheet outline must enclose an area.");
+    const { polygon, holes } = validateSheet(sheet);
     const gap = readKerf(kerf);
     const obstacles = placements.map(({ x, y, width, height }) => {
       if (!Number.isFinite(x) || !Number.isFinite(y)) throw new RangeError("Placement coordinates must be finite.");
@@ -319,7 +401,7 @@
         right: x + positive(width, "Placement width") + gap,
         bottom: y + positive(height, "Placement height") + gap };
     }).sort((a, b) => a.left - b.left);
-    const outline = prepareSheet(points);
+    const outline = prepareSheet([polygon, ...holes]);
     const rows = remnantRows(outline, obstacles);
     const strips = rows.slice(1).map((bottom, i) =>
       subtractObstacles(usableSpans(outline, rows[i], bottom - rows[i]), obstacles, rows[i], bottom));
@@ -342,7 +424,7 @@
     return best;
   }
 
-  const api = { optimize, findRemnant };
+  const api = { optimize, findRemnant, validateSheet };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OffcutEngine = api;
 })(globalThis);

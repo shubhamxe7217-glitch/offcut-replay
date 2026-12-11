@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node smoke.cjs && node batch.cjs",
-    "evidence": "node smoke.cjs --evidence && node batch.cjs --evidence"
+    "test": "node smoke.cjs && node batch.cjs && node perspective.cjs && node cutsheet.cjs && node photo-fit.cjs && node judge.cjs",
+    "evidence": "node smoke.cjs --evidence && node batch.cjs --evidence && node perspective.cjs --evidence && node photo-fit.cjs --evidence && node judge.cjs --evidence"
   },
   "devDependencies": {
     "playwright": "1.65.2"

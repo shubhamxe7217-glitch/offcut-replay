@@ -4,6 +4,7 @@
   const icons = {
     recover: '<path d="M3 4h18v8h-8v8H3Z"/><path d="m6 15 4-4m-4 0 7-7" />',
     download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
+    print: '<path d="M7 8V3h10v5m-10 9H4V8h16v9h-3M7 14h10v7H7ZM7 11h1"/>',
     scan: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5M5 12h14"/>',
     "arrow-right": '<path d="M4 12h15m-6-6 6 6-6 6"/>',
     "arrow-up-right": '<path d="M6 18 18 6M7 6h11v11"/>',
@@ -59,6 +60,7 @@
     },
   ];
   const mm = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 });
+  const calculationNumber = new Intl.NumberFormat("en-IN", { maximumSignificantDigits: 15 });
   const currency = new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
@@ -134,12 +136,14 @@
         Number.isFinite(data.kerf) &&
         data.kerf >= 0 &&
         typeof data.allowRotation === "boolean"
-      )
+      ) {
+        delete data.pending;
         return data;
+      }
     } catch {
       /* Local file storage may be unavailable. */
     }
-    return structuredClone(defaultState);
+    return JSON.parse(JSON.stringify(defaultState));
   }
   let state = restoredState();
   let plan = null,
@@ -178,23 +182,13 @@
       ) + " m²"
     );
   }
-  function sheetArea() {
-    const p = state.sheet.polygon;
-    return (
-      Math.abs(
-        p.reduce((sum, cur, i) => {
-          const next = p[(i + 1) % p.length];
-          return sum + cur.x * next.y - next.x * cur.y;
-        }, 0),
-      ) / 2
-    );
-  }
   function remnantKey() {
     if (!remnant) return "";
     const signature = JSON.stringify([
       state.sheet.stockId || state.sheet.source,
       state.sheet.material,
       state.sheet.polygon,
+      ...(state.sheet.holes?.length ? [state.sheet.holes] : []),
       plan.placements.map((p) => [p.x, p.y, p.width, p.height]),
       state.kerf,
       remnant,
@@ -207,7 +201,7 @@
   function stockFamily(sheet) {
     return sheet.rootStockId || sheet.stockId || "sample-" + sheet.material;
   }
-  function batchPlanner() {
+  function batchPlanner(demo = false) {
     stop();
     renderDiagram();
     const { sheet, pieces, rate, kerf, allowRotation } = state;
@@ -221,7 +215,7 @@
       stocks.push({ id: record.key, name: record.name, sheet: makeSheet(record), rate: record.rate });
       usedFamilies.add(family);
     }
-    OffcutBatchUI.open({ stocks, pieces: structuredClone(pieces), material: sheet.material, options: {kerf, allowRotation} });
+    OffcutBatchUI.open({ stocks, pieces, material: sheet.material, options: {kerf, allowRotation} }, { demo });
   }
   function renderRemnant() {
     let items = [];
@@ -240,9 +234,7 @@
             " × " +
             mm.format(remnant.height) +
             " mm · rectangular stock available after this plan"
-        : !plan
-          ? "Optimize the layout to find reusable stock."
-          : "No reusable rectangle found in this plan.",
+        : "No reusable rectangle found in this plan.",
     );
     byId("show-remnant").disabled = !canSave;
     byId("show-remnant").setAttribute("aria-pressed", String(showRemnant));
@@ -253,6 +245,11 @@
       : "Save offcut";
   }
   function renderDiagram() {
+    if (plan?.error) {
+      setText("diagram", plan.error);
+      byId("play-btn").disabled = byId("timeline").disabled = byId("overview-btn").disabled = true;
+      return;
+    }
     OffcutDiagram.render(byId("diagram"), {
       sheet: state.sheet,
       placements: plan?.placements || [],
@@ -292,11 +289,13 @@
       row.querySelector(".part-id").textContent = p.id;
       row.querySelector("strong").textContent = p.name;
       row.querySelector(".meta").textContent =
-        mm.format(p.width) + " × " + mm.format(p.height) + " mm";
+        mm.format(p.width) + " × " + mm.format(p.height) + " mm" +
+        (p.grainLocked ? " · Grain locked ↔" : "");
       row.querySelector(".qty").textContent = "×" + p.quantity;
       row.setAttribute(
         "aria-label",
-        "Edit " + p.name + ", " + p.quantity + " requested",
+        "Edit " + p.name + ", " + p.quantity + " requested" +
+          (p.grainLocked ? ", grain locked along sheet width" : ""),
       );
       row.addEventListener("click", () => editPiece(p.id));
       list.append(row);
@@ -311,7 +310,7 @@
   }
   function render() {
     const s = state.sheet,
-      n = plan?.placements.length || 0,
+      n = plan.placements.length,
       total = totalRequested();
     setText("sheet-name", s.material + " offcut");
     setText(
@@ -319,26 +318,36 @@
       mm.format(s.width) + " × " + mm.format(s.height) + " mm",
     );
     setText("sheet-source", s.source);
-    setText("sheet-area", area(sheetArea()));
+    setText("sheet-area", area(plan.sheetArea));
+    const zoneCount = s.holes?.length || 0;
+    setText("zones-btn", zoneCount ? "No-cut zones (" + zoneCount + ")" : "Mark holes or damage");
+    byId("zone-key").hidden = !zoneCount;
     byId("material-symbol").dataset.material = s.material;
+    byId("edit-sheet").disabled = Boolean(plan.error);
+    if (plan.error) {
+      setText("layout-status", "Stock needs review");
+      setText("sheet-area", "—");
+      setText("fit-count", "Check the no-cut zones or import a new sheet.");
+      for (const id of ["export-btn", "print-cut-sheet", "csv-btn", "optimize-btn"]) byId(id).disabled = true;
+      for (const id of ["cost-stat", "used-stat", "util-stat"]) setText(id, "—");
+      renderPieces();
+      renderDiagram();
+      renderRemnant();
+      return;
+    }
     setText(
       "layout-status",
-      !plan
-        ? "Changes pending"
-        : !total
-          ? "Ready for pieces"
-          : n === total
-            ? "Layout ready"
-            : n
-              ? "Partial fit"
-              : "No pieces fit",
+      !total
+        ? "Ready for pieces"
+        : n === total
+          ? "Layout ready"
+          : n
+            ? "Partial fit"
+            : "No pieces fit",
     );
-    byId("layout-status").classList.toggle("partial", !plan || n < total);
-    setText(
-      "fit-count",
-      plan ? n + " / " + total + " fitted" : "Optimize to fit pieces",
-    );
-    const missed = plan?.unplaced || [];
+    byId("layout-status").classList.toggle("partial", n < total);
+    setText("fit-count", n + " / " + total + " fitted");
+    const missed = plan.unplaced;
     byId("unplaced").hidden = !missed.length;
     setText(
       "unplaced",
@@ -348,22 +357,23 @@
             ". Try smaller dimensions or a different sheet."
         : "",
     );
-    setText("used-stat", plan ? area(plan.usedArea) : "—");
-    setText("util-stat", plan ? mm.format(plan.utilization) + "%" : "—");
+    setText("used-stat", area(plan.usedArea));
+    setText("util-stat", mm.format(plan.utilization) + "%");
     setText(
       "remainder-stat",
-      plan
-        ? area(Math.max(0, plan.sheetArea - plan.usedArea)) +
-            " outside fitted pieces"
-        : "Awaiting layout",
+      area(Math.max(0, plan.sheetArea - plan.usedArea)) + " outside fitted pieces",
     );
+    const fittedSquareMetres = plan.usedArea / 1000000;
+    const savings = currency.format(fittedSquareMetres * state.rate);
+    setText("cost-stat", savings);
     setText(
-      "cost-stat",
-      plan ? currency.format((plan.usedArea / 1000000) * state.rate) : "—",
+      "savings-calculation",
+      calculationNumber.format(fittedSquareMetres) + " m² × ₹" +
+        calculationNumber.format(state.rate) + "/m² = " + savings,
     );
-    setText("rate-stat", "At " + currency.format(state.rate) + " per m²");
     byId("export-btn").disabled = !n;
-    byId("csv-btn").disabled = !plan || !total;
+    byId("print-cut-sheet").disabled = !n;
+    byId("csv-btn").disabled = !total;
     byId("optimize-btn").disabled = !total;
     renderPieces();
     renderDiagram();
@@ -373,42 +383,33 @@
     stop();
     step = null;
     selectedId = null;
-    plan = OffcutEngine.optimize(state.sheet, state.pieces, {
-      kerf: state.kerf,
-      allowRotation: state.allowRotation,
-    });
+    try {
+      plan = OffcutEngine.optimize(state.sheet, state.pieces, {
+        kerf: state.kerf,
+        allowRotation: state.allowRotation,
+      });
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      // Retain a damaged saved plan for correction instead of overwriting it with sample stock.
+      plan = { error: error.message, placements: [], sheetArea: 0 };
+      remnant = null;
+      render();
+      return;
+    }
     remnant = plan.placements.length
       ? OffcutEngine.findRemnant(state.sheet, plan.placements, state.kerf)
       : null;
     showRemnant = false;
-    state.pending = false;
     save();
     render();
-    if (announce)
+    if (announce) {
+      const total = totalRequested();
       toast(
-        "Layout updated · " +
-          plan.placements.length +
-          " of " +
-          totalRequested() +
-          " pieces fit",
+        total
+          ? "Layout updated · " + plan.placements.length + " of " + total + " pieces fit"
+          : "Layout updated · ready for pieces",
       );
-  }
-  function markChanged() {
-    if (!state.pieces.length) {
-      optimize(false);
-      toast("Piece list cleared");
-      return;
     }
-    stop();
-    step = null;
-    selectedId = null;
-    plan = null;
-    remnant = null;
-    showRemnant = false;
-    state.pending = true;
-    save();
-    render();
-    toast("Changes saved. Select Optimize layout to fit your pieces.");
   }
   const dialog = byId("editor"),
     body = byId("editor-body");
@@ -466,9 +467,12 @@
     selectedId = id ?? null;
     const el = form(
       existing ? "Edit piece" : "Add a piece",
-      '<label>Piece name<input name="name" maxlength="50" required></label>' +
+      '<p class="form-hint">Enter a rectangular part. Use equal sides for a square. For a custom design, reserve its full rectangular blank and mark the final shape with a template.</p>' +
+        '<label>Piece name<input name="name" maxlength="50" required></label>' +
         sizeFields +
-        '<label>Quantity<input name="quantity" type="number" min="1" max="100" step="1" required></label>',
+        '<label>Quantity<input name="quantity" type="number" min="1" max="100" step="1" required></label>' +
+        '<div><label class="check"><input type="checkbox" name="grainLocked" aria-describedby="grain-hint">Lock grain</label>' +
+        '<p class="form-hint" id="grain-hint">Keep the piece width parallel to the sheet width. Locked pieces stay unrotated.</p></div>',
       existing ? "Save piece" : "Add piece",
       (data) => {
         const name = data.get("name").trim();
@@ -482,10 +486,11 @@
           width: Number(data.get("width")),
           height: Number(data.get("height")),
           quantity,
+          grainLocked: data.has("grainLocked"),
         };
         if (existing) Object.assign(existing, piece);
         else state.pieces.push(piece);
-        markChanged();
+        optimize();
       },
       existing
         ? '<button type="button" class="small-link danger" id="remove-piece">Remove piece</button>'
@@ -499,10 +504,11 @@
     };
     for (const key of ["name", "width", "height", "quantity"])
       el.elements[key].value = initial[key];
+    el.elements.grainLocked.checked = initial.grainLocked === true;
     if (existing)
       byId("remove-piece").onclick = () => {
         state.pieces = state.pieces.filter((p) => p.id !== id);
-        markChanged();
+        optimize();
         close();
       };
     el.elements.name.focus();
@@ -513,34 +519,36 @@
       "Edit material sheet",
       '<label>Material<select name="material"><option>Plywood</option><option>Cardboard</option><option>Plastic</option></select></label>' +
         sizeFields +
-        '<label class="check"><input type="checkbox" name="rectangle">Use a full rectangular sheet</label><p class="form-hint">Width and height resize the current outline. Select the box to use a rectangle instead.</p>',
+        '<label class="check"><input type="checkbox" name="rectangle">Use a rectangular stock outline</label><p class="form-hint">Width and height resize the outline and its no-cut zones. The checkbox replaces the outside edge only.</p>',
       "Apply sheet",
       (data) => {
         const w = Number(data.get("width")),
           h = Number(data.get("height")),
           material = data.get("material"),
           rectangle = data.has("rectangle");
-        if (material !== s.material)
-          state.rate = samples.find((item) => item.material === material).rate;
+        const resize = p => ({ x: p.x * w / s.width, y: p.y * h / s.height });
         const polygon = rectangle
           ? makeSheet({ width: w, height: h, material }).polygon
-          : s.polygon.map((p) => ({
-              x: (p.x * w) / s.width,
-              y: (p.y * h) / s.height,
-            }));
-        state.sheet = {
+          : s.polygon.map(resize);
+        const next = {
           ...s,
           width: w,
           height: h,
           material,
           polygon,
+          holes: (s.holes || []).map(ring => ring.map(resize)),
           source: rectangle
             ? "Manual rectangle"
             : w === s.width && h === s.height
               ? s.source
               : "Resized outline",
         };
-        markChanged();
+        try { OffcutEngine.validateSheet(next); }
+        catch (error) { return error.message; }
+        if (material !== s.material)
+          state.rate = samples.find((item) => item.material === material).rate;
+        state.sheet = next;
+        optimize();
       },
     );
     for (const key of ["width", "height", "material"])
@@ -552,7 +560,7 @@
       (rateOnly
         ? ""
         : '<label>Cut width / kerf (mm)<input type="number" name="kerf" step="any" min="0" max="100" required></label><label class="check"><input type="checkbox" name="rotation">Allow 90° rotation</label>') +
-        '<label>Replacement material rate (₹/m²)<input type="number" name="rate" step="any" min="0" max="10000000" required></label><p class="form-hint">Savings use the fitted area multiplied by this rate. Enter your supplier’s rate for a local estimate.</p>',
+        '<label>Replacement material rate (₹/m²)<input type="number" name="rate" step="any" min="0" max="10000000" required></label><p class="form-hint">Fitted area × your supplier’s rate estimates replacement value. Actual savings depend on the purchase you avoid.</p>',
       "Save settings",
       (data) => {
         const newKerf = rateOnly ? state.kerf : Number(data.get("kerf")),
@@ -564,7 +572,7 @@
           allowRotation: rotate,
           rate: Number(data.get("rate")),
         });
-        if (layoutChanged) markChanged();
+        if (layoutChanged) optimize();
         else {
           save();
           render();
@@ -642,6 +650,7 @@
         "Width (mm)",
         "Height (mm)",
         "Rotated 90 degrees",
+        "Grain locked along sheet width",
       ],
     ];
     plan.placements.forEach((p, i) =>
@@ -656,6 +665,7 @@
         formatNumber(p.width),
         formatNumber(p.height),
         p.rotated ? "Yes" : "No",
+        p.grainLocked ? "Yes" : "No",
       ]),
     );
     plan.unplaced.forEach((p) => {
@@ -671,6 +681,7 @@
         request.width,
         request.height,
         "",
+        request.grainLocked ? "Yes" : "No",
       ]);
     });
     function cell(value) {
@@ -739,12 +750,26 @@
   window.addEventListener("storage", renderRemnant);
   byId("add-piece").onclick = () => editPiece(null);
   byId("edit-sheet").onclick = editSheet;
+  byId("zones-btn").onclick = () => OffcutZones.open(state.sheet, sheet => {
+    state.sheet = sheet;
+    optimize();
+  });
   byId("sample-btn").onclick = chooseSample;
-  byId("batch-btn").onclick = batchPlanner;
+  byId("batch-btn").onclick = () => batchPlanner();
+  byId("judge-demo-btn").onclick = () => batchPlanner(true);
   byId("settings-btn").onclick = () => settings();
   byId("rate-btn").onclick = () => settings(true);
   byId("optimize-btn").onclick = () => optimize();
   byId("export-btn").onclick = exportPlan;
+  byId("print-cut-sheet").onclick = () => {
+    if (!plan?.placements.length) return;
+    OffcutCutSheet.open({
+      sheet: state.sheet,
+      placements: plan.placements,
+      kerf: state.kerf,
+      unplaced: plan.unplaced,
+    });
+  };
   byId("import-btn").onclick = () => {
     stop();
     renderDiagram();
@@ -753,16 +778,19 @@
         ...measured,
         material: state.sheet.material,
         source: "Calibrated photo",
-        stockId: crypto.randomUUID(),
+        stockId: globalThis.crypto?.randomUUID?.() || "photo-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2),
       };
       optimize(false);
       toast("Photo outline applied. Use Edit to change material.");
-    });
+    }, {previewFit(sheet) {
+      const result = OffcutEngine.optimize(sheet, state.pieces, {kerf: state.kerf, allowRotation: state.allowRotation});
+      return result.placements.length + " / " + totalRequested() + " requested parts fit";
+    }});
   };
   byId("guide-btn").onclick = () =>
     show(
       "Workspace guide",
-      '<div class="guide"><ol><li><strong>Measure the offcut</strong><p>Use a sample, enter sheet dimensions, or import an overhead photo. For a photo, review the outline and mark two points a known distance apart.</p></li><li><strong>Fit the pieces</strong><p>Add rectangular pieces with dimensions and quantities. Adjust the cut width and rotation in Cut settings, then choose Optimize layout.</p></li><li><strong>Review the result</strong><p>Play or scrub the cutting sequence. Check the fitted count and savings estimate, then export the plan as an SVG.</p></li></ol></div>',
+      '<div class="guide"><ol><li><strong>Measure the stock</strong><p>Trace the outside edge of the offcut and mark holes or damage as no-cut zones. For an overhead photo, mark two ruler ticks in the same plane as the stock.</p></li><li><strong>Fit the parts</strong><p>Enter rectangles or squares. For a shaped part, reserve its enclosing rectangle. The planner counts the whole blank and leaves the final shaping to your template.</p></li><li><strong>Review the layout</strong><p>Inspect the fitted count and estimated replacement value, then export the diagram or cut list. The replay shows piece positions in layout order.</p></li></ol></div>',
     );
   byId("play-btn").onclick = () => {
     const n = plan?.placements.length || 0;
@@ -792,11 +820,5 @@
   };
   window.addEventListener("pagehide", stop);
   paintIcons();
-  try {
-    if (state.pending) render();
-    else optimize(false);
-  } catch {
-    state = structuredClone(defaultState);
-    optimize(false);
-  }
+  optimize(false);
 })();

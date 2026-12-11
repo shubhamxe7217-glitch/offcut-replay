@@ -6,17 +6,27 @@ const { randomUUID } = require('node:crypto');
 const { crc32 } = require('node:zlib');
 
 const root = path.resolve(__dirname, '..');
-const releaseName = 'offcut-replay-1.0.0.zip';
+const version = '1.1.0';
+const [tag, ...extraArgs] = process.argv.slice(2);
+if (extraArgs.length || (tag !== undefined && tag !== `v${version}`)) {
+  console.error(`Usage: node scripts/release.cjs [v${version}]`);
+  process.exit(1);
+}
+const releaseName = `offcut-replay-${version}.zip`;
 const runtimeFiles = [
   'README.md',
   'index.html',
   'studio.css',
   'studio.js',
+  'cutsheet.js',
   'engine.js',
+  'zones.js',
   'diagram.css',
   'diagram.js',
   'photo.css',
   'photo.js',
+  'perspective.js',
+  'reference.js',
   'library.css',
   'library.js',
   'batch.js',
@@ -87,3 +97,6 @@ try {
   fs.rmSync(temporary, { force: true });
 }
 console.log('Built ' + path.relative(root, output) + ' (' + names.length + ' files, ' + zip.length + ' bytes)');
+if (process.env.GITHUB_OUTPUT) {
+  fs.appendFileSync(process.env.GITHUB_OUTPUT, `archive=${releaseName}\n`);
+}

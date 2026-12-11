@@ -50,13 +50,10 @@
       const rate = Number(stock.rate);
       if (!Number.isFinite(rate) || rate < 0) throw new RangeError('Every stock needs a nonnegative material rate.');
       if (!stock.sheet) throw new RangeError('Every stock needs a measured sheet.');
-      const { width, height, polygon } = stock.sheet;
-      const key = JSON.stringify(polygon ? polygon.map(p => [p.x, p.y]) : [[0, 0], [width, 0], [width, height], [0, height]]);
+      const { polygon, holes, sheetArea } = engine.validateSheet(stock.sheet);
+      const key = JSON.stringify([polygon, ...holes]);
       if (!shapes.has(key)) {
-        // Use the same polygon validation and area as the placement engine.
-        const area = engine.optimize(stock.sheet, []).sheetArea;
-        if (!Number.isFinite(area)) throw new RangeError('Stock area must be finite.');
-        shapes.set(key, { shapeId: shapes.size, area });
+        shapes.set(key, { shapeId: shapes.size, area: sheetArea });
       }
       return { index, stock, rate, ...shapes.get(key) };
     });
